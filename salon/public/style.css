@@ -40,3 +40,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .queue li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
 td.num { white-space: nowrap; }
 td .row button { padding: 3px 8px; font-size: .8rem; }
+.alt { margin-top: 12px; border-color: var(--gold); }
+.alt button { margin-top: 8px; display: block; }
+button.link { border: 0; padding: 8px 0; margin-top: 8px; text-decoration: underline; text-align: left; width: 100%; }

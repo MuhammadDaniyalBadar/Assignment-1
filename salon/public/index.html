@@ -28,12 +28,15 @@
     </div>
     <label>Time <span id="price" class="gold"></span></label>
     <div class="slots" id="slots"></div>
+    <div class="card alt" id="alt" hidden aria-live="polite"></div>
     <div class="grid">
       <div><label for="name">Your name</label><input id="name" autocomplete="name" required maxlength="40"></div>
       <div><label for="phone">WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="0300 1234567" required></div>
     </div>
     <button class="primary" id="submit" disabled>Choose a time</button>
+    <button type="button" class="link" id="standby">None of these times work? Get a WhatsApp alert if an earlier slot opens</button>
     <p class="error" id="err" role="alert"></p>
+    <p class="gold" id="ok" role="status"></p>
   </form>
 </main>
 <script src="app.js"></script>
@@ -61,7 +64,12 @@ async function loadSlots() {
   updateSubmit();
   const svc = menu.services.find((s) => s.id === $('#service').value);
   $('#price').textContent = `· Rs ${svc.prices[$('#barber').value]} · ${svc.minutes} min`;
-  const slots = await api(`/api/slots?barber=${$('#barber').value}&service=${svc.id}&date=${$('#date').value}`);
+  const { slots, alt } = await api(`/api/slots?barber=${$('#barber').value}&service=${svc.id}&date=${$('#date').value}`);
+  const chosen = menu.barbers.find((b) => b.id === Number($('#barber').value));
+  $('#alt').hidden = !alt;
+  if (alt) $('#alt').innerHTML = `${esc(chosen.name)} ${slots.length ? `is next free at ${time(slots[0])}` : 'is fully booked this day'}.
+    <strong>${esc(alt.name)}</strong> (${esc(alt.level)}) is free at <strong>${time(alt.at)}</strong> for Rs ${alt.price}.
+    <button type="button" data-switch="${alt.barberId}">Book ${esc(alt.name)} instead</button>`;
   $('#slots').innerHTML = slots.length
     ? slots.map((t) => `<button type="button" aria-pressed="false" data-t="${t}">${time(t)}</button>`).join('')
     : '<span class="muted">No free time on this day. Try another day or barber.</span>';
@@ -78,6 +86,22 @@ $('#slots').onclick = (e) => {
   $('#slots').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.target));
   picked = Number(t);
   updateSubmit();
+};
+
+$('#alt').onclick = (e) => {
+  if (!e.target.dataset.switch) return;
+  $('#barber').value = e.target.dataset.switch;
+  loadSlots();
+};
+
+$('#standby').onclick = async () => {
+  $('#err').textContent = $('#ok').textContent = '';
+  try {
+    await api('/api/standby', { method: 'POST', body: JSON.stringify({
+      barberId: Number($('#barber').value), serviceId: $('#service').value, date: $('#date').value,
+      name: $('#name').value, phone: $('#phone').value }) });
+    $('#ok').textContent = 'You are on the standby list. We will WhatsApp you if an earlier slot opens.';
+  } catch (err) { $('#err').textContent = err.message; }
 };
 
 $('#form').onsubmit = async (e) => {
@@ -111,6 +135,10 @@ $('#form').onsubmit = async (e) => {
     return `<option value="${d}">${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayLabel(d)}</option>`;
   }).join('');
   ['#barber', '#service', '#date'].forEach((s) => ($(s).onchange = loadSlots));
+  const pre = new URLSearchParams(location.search); // rebooking links: /?barber=1&service=cut
+  if (menu.barbers.some((b) => b.id === Number(pre.get('barber')))) $('#barber').value = pre.get('barber');
+  if (menu.services.some((s) => s.id === pre.get('service'))) $('#service').value = pre.get('service');
+  if (pre.has('barber')) $('#form').scrollIntoView();
   try {
     const mine = JSON.parse(localStorage.getItem('booking'));
     if (mine) $('#mine').innerHTML = `<a class="gold" href="track.html?id=${Number(mine.id)}&t=${encodeURIComponent(mine.token)}">View my booking →</a>`;

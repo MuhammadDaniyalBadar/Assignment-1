@@ -72,3 +72,52 @@ test('server: book, remind before turn, auto no-show after grace', async () => {
   assert.strictEqual(logs.filter((l) => l.includes('Reminder')).length, 1);
   assert.ok(logs.some((l) => l.includes('next customer has been called')));
 });
+
+test('suggests another barber only when meaningfully earlier', () => {
+  assert.deepStrictEqual(C.alternative({ 1: at(19), 2: at(15), 3: at(16) }, 1), { barberId: 2, at: at(15) });
+  assert.deepStrictEqual(C.alternative({ 1: undefined, 2: at(15) }, 1), { barberId: 2, at: at(15) }); // Atif full
+  assert.strictEqual(C.alternative({ 1: at(15), 2: at(14, 45) }, 1), null); // only 15 min earlier
+});
+
+const captureWhatsapp = () => {
+  const logs = [], orig = console.log;
+  console.log = (m) => logs.push(String(m));
+  return { logs, stop: () => (console.log = orig) };
+};
+
+test('standby: freed slot is offered, first tap moves the later booking earlier', () => {
+  const { tick, createBooking, joinStandby, claimStandby, db } = require('./server');
+  const w = captureWhatsapp();
+  const t0 = at(10, 50);
+  createBooking({ barberId: 1, serviceId: 'cut_shave', start: at(11), name: 'Hamza', phone: '03111111111' }, t0); // 11:00-11:45
+  const [, sara] = createBooking({ barberId: 1, serviceId: 'cut', start: at(12), name: 'Sara', phone: '03222222222' }, t0);
+  assert.strictEqual(joinStandby({ barberId: 1, serviceId: 'cut', date: day, name: 'Sara', phone: '03222222222' }, t0)[0], 201);
+  assert.strictEqual(joinStandby({ barberId: 1, serviceId: 'cut', date: day, name: 'Sara', phone: '03222222222' }, t0)[0], 409);
+
+  tick(at(11, 16)); // Hamza no-show frees 11:30
+  w.stop();
+  assert.ok(w.logs.some((l) => l.includes('just got free at') && l.includes('standby.html')));
+
+  const s = db.prepare(`SELECT * FROM standby WHERE phone='923222222222'`).get();
+  assert.strictEqual(claimStandby(s, at(11, 17))[0], 201);
+  assert.strictEqual(db.prepare('SELECT status FROM bookings WHERE id=?').get(sara.id).status, 'cancelled');
+  const moved = db.prepare(`SELECT * FROM bookings WHERE phone='923222222222' AND status='booked'`).get();
+  assert.strictEqual(moved.start, at(11, 30));
+  assert.strictEqual(claimStandby(db.prepare('SELECT * FROM standby WHERE id=?').get(s.id), at(11, 18))[0], 409); // can't reuse
+});
+
+test('rebooking nudge: once, ~3 weeks after a visit, never for old history', () => {
+  const { tick, db } = require('./server');
+  const now = at(14);
+  const ins = db.prepare(`INSERT INTO bookings (token,barber_id,service_id,name,phone,start,minutes,price,status,finished_at,created_at)
+    VALUES ('x',2,'cut',?,?,?,30,950,'done',?,0)`);
+  ins.run('Recent', '923333333333', now - 22 * 864e5, now - 22 * 864e5);
+  ins.run('Ancient', '923444444444', now - 90 * 864e5, now - 90 * 864e5);
+  const w = captureWhatsapp();
+  tick(now);
+  tick(now + 60_000);
+  w.stop();
+  const nudges = w.logs.filter((l) => l.includes('Book in one tap'));
+  assert.strictEqual(nudges.length, 1);
+  assert.ok(nudges[0].includes('Recent') && nudges[0].includes('?barber=2&service=cut'));
+});

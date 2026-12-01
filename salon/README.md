@@ -18,6 +18,7 @@ Requires Node 22.13+. There are no npm dependencies; it uses Node's built-in HTT
 | `WA_TOKEN`, `WA_PHONE_ID` | WhatsApp Cloud API credentials. Without them, messages are printed to the console. |
 | `BASE_URL` | Public URL used in WhatsApp links |
 | `REMINDER_MINUTES` | How long before the turn the reminder is sent (default 30) |
+| `REBOOK_DAYS` | Days after a visit to send the "time for a trim?" message (default 21) |
 | `DB_FILE`, `PORT` | Storage file and port |
 
 Barbers, prices, services and opening hours live in `config` at the top of `core.js`.
@@ -40,13 +41,21 @@ Ticker (every 30s)         ──► reminder before the turn; auto no-show 15 m
 
 **Status flow.** `booked → arrived → in_chair → done`, with `booked/arrived → no_show | cancelled`.
 
+## Growth features
+
+1. **Suggest another barber.** When the chosen barber's first free time is 30+ minutes later than another barber's (or he's fully booked), the booking form shows: "Atif is next free at 6:00 pm. Bilal (Senior Barber) is free at 3:45 pm for Rs 950", with a one-tap switch.
+2. **Standby list for empty slots.** Customers tap "Get a WhatsApp alert if an earlier slot opens". When a booking is cancelled, marked no-show, or Atif finishes early, everyone on that barber's standby list for that day gets a link, but only if the new slot is earlier than what they already have. The first to tap **Book this slot** gets it, and their later booking is moved in one transaction (it's never lost). Their old slot is then offered to the rest of the list.
+3. **Rebooking reminder.** `REBOOK_DAYS` after a finished visit, if the customer hasn't booked since, they get one WhatsApp message with that barber's next free slot and a link that opens the form with barber and service already selected. It's sent only during opening hours, only once per visit, and only for visits from the last 2 weeks of that window, so turning it on never mass-messages old customers.
+
+Measure them with chair utilisation, slots recovered from standby, and the repeat-visit rate.
+
 ## Roman Urdu mein
 
 Customer website khol kar har barber ka live haal dekhta hai: chair mein kaun hai, kitne log waiting mein hain, Atif kitni der mein free hoga aur agla khali time kya hai. Slot book karte hi WhatsApp par confirmation aur ek link jata hai. Us link par customer apna number aur andaazan time live dekh sakta hai, aur booking cancel bhi kar sakta hai. Turn se pehle reminder jata hai. Agar customer apne turn ke 15 minute baad tak nahi aata to system usay no-show kar deta hai aur agla customer aage aa jata hai. Atif dashboard se Arrived/Start/Done dabata hai, aur uska phone calendar (.ics) khud update hota rehta hai.
 
 ## Before going live
 
-- **WhatsApp:** Messages sent outside a 24h customer conversation need Meta-approved *templates*. Register templates for confirm, reminder and no-show, then switch `type: 'text'` to `type: 'template'` in `server.js`.
+- **WhatsApp:** Messages sent outside a 24h customer conversation need Meta-approved *templates*. Register templates for confirm, reminder, no-show, standby offer and rebooking, then switch `type: 'text'` to `type: 'template'` in `server.js`. The rebooking message counts as *marketing*: it needs customer opt-in and costs more per message.
 - **Calendar subscriptions:** Google refreshes subscribed `.ics` feeds slowly (every few hours). The dashboard is the real-time view.
 - Run behind HTTPS (Caddy/Nginx) and back up `salon.db`.
 - There is no rate limiting yet. Put Cloudflare or a reverse-proxy limit in front before public launch.

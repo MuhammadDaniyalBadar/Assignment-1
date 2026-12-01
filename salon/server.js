@@ -8,6 +8,7 @@ const C = require('./core');
 const PORT = Number(process.env.PORT) || 3000;
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
 const REMINDER_MIN = Number(process.env.REMINDER_MINUTES) || 30;
+const REBOOK_DAYS = Number(process.env.REBOOK_DAYS) || 21;
 const ADMIN_PIN = process.env.ADMIN_PIN || '1234';
 if (!process.env.ADMIN_PIN) console.warn('!! ADMIN_PIN not set, using 1234. Set it before going live.');
 
@@ -17,7 +18,13 @@ db.exec(`CREATE TABLE IF NOT EXISTS bookings (
   name TEXT NOT NULL, phone TEXT NOT NULL, start INTEGER NOT NULL, minutes INTEGER NOT NULL, price INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'booked', started_at INTEGER, finished_at INTEGER, reminded INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL);
-  CREATE INDEX IF NOT EXISTS bookings_day ON bookings(barber_id, start);`);
+  CREATE INDEX IF NOT EXISTS bookings_day ON bookings(barber_id, start);
+  CREATE TABLE IF NOT EXISTS standby (
+  id INTEGER PRIMARY KEY, token TEXT NOT NULL, barber_id INTEGER NOT NULL, service_id TEXT NOT NULL, date TEXT NOT NULL,
+  name TEXT NOT NULL, phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', best INTEGER, created_at INTEGER NOT NULL);`);
+// added after first release: databases created earlier lack this column
+if (!db.prepare('PRAGMA table_info(bookings)').all().some((c) => c.name === 'nudged'))
+  db.exec('ALTER TABLE bookings ADD COLUMN nudged INTEGER NOT NULL DEFAULT 0');
 
 const ACTIVE = `status IN ('booked','arrived','in_chair')`;
 const barberById = (id) => C.config.barbers.find((b) => b.id === Number(id));
@@ -49,6 +56,43 @@ async function whatsapp(phone, text) {
   }
 }
 const trackLink = (b) => `${BASE_URL}/track.html?id=${b.id}&t=${b.token}`;
+const DAY = 24 * 60 * C.MIN;
+const activeOn = (phone, date) =>
+  db.prepare(`SELECT * FROM bookings WHERE phone=? AND start>=? AND start<? AND ${ACTIVE}`).get(phone, C.dayStart(date), C.dayStart(date) + DAY);
+const firstSlot = (barberId, serviceId, date, now = Date.now()) =>
+  C.slots(timeline(barberId, date, now), date, serviceById(serviceId).minutes, now)[0];
+
+// A booking was freed (cancel, no-show, finished early): offer the new earliest slot to that barber's standby list.
+// "best" = the earliest time each person already had, so they only hear about slots that are actually earlier.
+function offerGaps(barberId, date, now = Date.now()) {
+  const barber = barberById(barberId);
+  for (const s of db.prepare(`SELECT * FROM standby WHERE barber_id=? AND date=? AND status='waiting'`).all(barberId, date)) {
+    const slot = firstSlot(barberId, s.service_id, date, now);
+    const mine = activeOn(s.phone, date);
+    const best = Math.min(s.best ?? Infinity, mine ? mine.start : Infinity);
+    if (!slot || slot >= best || (mine && mine.status !== 'booked')) continue;
+    db.prepare('UPDATE standby SET best=? WHERE id=?').run(slot, s.id);
+    whatsapp(s.phone, `Good news ${s.name}! ${barber.name} just got free at ${fmtTime(slot)} (${fmtDay(slot)}). First to tap gets it:\n${BASE_URL}/standby.html?id=${s.id}&t=${s.token}`);
+  }
+}
+
+// ~3 weeks after a finished visit with no booking since: one "time for a trim?" message with the next free slot.
+function nudgeRebook(now) {
+  const minuteOfDay = (now - C.dayStart(C.dateOf(now))) / C.MIN;
+  if (minuteOfDay < C.config.open || minuteOfDay > C.config.close - 60) return; // no messages at night
+  const due = db.prepare(`SELECT * FROM bookings b WHERE status='done' AND nudged=0 AND finished_at BETWEEN ? AND ?
+    AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.phone=b.phone AND x.start>b.start)`)
+    .all(now - (REBOOK_DAYS + 14) * DAY, now - REBOOK_DAYS * DAY); // 2-week window so old history is never mass-messaged
+  for (const b of due) {
+    db.prepare('UPDATE bookings SET nudged=1 WHERE id=?').run(b.id);
+    const barber = barberById(b.barber_id);
+    let slot;
+    for (let i = 0; i < 7 && !slot; i++) slot = firstSlot(b.barber_id, b.service_id, C.dateOf(now + i * DAY), now);
+    whatsapp(b.phone, `Assalam o Alaikum ${b.name}! It's been ${REBOOK_DAYS} days since your ${serviceById(b.service_id).name} with ${barber.name}. Time for a fresh look?` +
+      (slot ? ` ${barber.name} is free ${fmtDay(slot)}, ${fmtTime(slot)}.` : '') +
+      `\nBook in one tap: ${BASE_URL}/?barber=${b.barber_id}&service=${b.service_id}`);
+  }
+}
 
 // Every 30s: auto no-show after the grace period, and send the "your turn is coming" reminder.
 function tick(now = Date.now()) {
@@ -57,6 +101,7 @@ function tick(now = Date.now()) {
     const est = timeline(barber.id, today, now);
     for (const b of C.noShows(est, now)) {
       db.prepare(`UPDATE bookings SET status='no_show' WHERE id=? AND status='booked'`).run(b.id);
+      offerGaps(barber.id, today, now);
       whatsapp(b.phone, `Assalam o Alaikum ${b.name}, ${barber.name} waited ${C.GRACE_MIN} minutes past your turn, so the next customer has been called. You can book again anytime: ${BASE_URL}`);
     }
     for (const b of timeline(barber.id, today, now)) {
@@ -66,6 +111,7 @@ function tick(now = Date.now()) {
       }
     }
   }
+  nudgeRebook(now);
 }
 
 function publicStatus(date, now = Date.now()) {
@@ -122,21 +168,25 @@ const findBooking = (id, token) => {
   return b && token && b.token === token ? b : null;
 };
 
-async function createBooking(body, now = Date.now()) {
+function customer(body) {
   const barber = barberById(body.barberId);
   const service = serviceById(body.serviceId);
   const phone = C.normalizePhone(body.phone);
   const name = String(body.name || '').trim().slice(0, 40);
+  if (!barber || !service) return { error: 'Choose a barber and a service.' };
+  if (name.length < 2) return { error: 'Please enter your name.' };
+  if (!phone) return { error: 'Enter a valid Pakistani mobile number, e.g. 0300 1234567.' };
+  return { barber, service, phone, name };
+}
+
+function createBooking(body, now = Date.now()) {
+  const { error, barber, service, phone, name } = customer(body);
+  if (error) return [400, { error }];
   const start = Number(body.start);
-  if (!barber || !service) return [400, { error: 'Choose a barber and a service.' }];
-  if (name.length < 2) return [400, { error: 'Please enter your name.' }];
-  if (!phone) return [400, { error: 'Enter a valid Pakistani mobile number, e.g. 0300 1234567.' }];
   const date = C.dateOf(start);
   if (!C.slots(timeline(barber.id, date, now), date, service.minutes, now).includes(start))
     return [409, { error: 'That slot was just taken. Please pick another.' }];
-  const from = C.dayStart(date);
-  if (db.prepare(`SELECT 1 FROM bookings WHERE phone=? AND start>=? AND start<? AND ${ACTIVE}`).get(phone, from, from + 24 * 60 * C.MIN))
-    return [409, { error: 'You already have a booking that day. Cancel it first to rebook.' }];
+  if (activeOn(phone, date)) return [409, { error: 'You already have a booking that day. Cancel it first to rebook.' }];
 
   const token = crypto.randomBytes(12).toString('hex');
   const { lastInsertRowid } = db
@@ -145,6 +195,45 @@ async function createBooking(body, now = Date.now()) {
   const b = db.prepare('SELECT * FROM bookings WHERE id=?').get(lastInsertRowid);
   whatsapp(phone, `Assalam o Alaikum ${name}! Your booking at ${C.config.salonName} is confirmed.\n${service.name} with ${barber.name}\n${fmtDay(start)}, ${fmtTime(start)} · Rs ${b.price}\nWe hold your turn for ${C.GRACE_MIN} minutes. Track your turn live or cancel: ${trackLink(b)}`);
   return [201, { id: b.id, token }];
+}
+
+function joinStandby(body, now = Date.now()) {
+  const { error, barber, service, phone, name } = customer(body);
+  if (error) return [400, { error }];
+  const date = validDate(body.date) ? body.date : C.dateOf(now);
+  if (date < C.dateOf(now)) return [400, { error: 'Pick today or a future day.' }];
+  if (db.prepare(`SELECT 1 FROM standby WHERE phone=? AND barber_id=? AND date=? AND status='waiting'`).get(phone, barber.id, date))
+    return [409, { error: `You are already on ${barber.name}'s standby list for that day.` }];
+  const mine = activeOn(phone, date);
+  const best = Math.min(firstSlot(barber.id, service.id, date, now) ?? Infinity, mine ? mine.start : Infinity);
+  db.prepare('INSERT INTO standby (token,barber_id,service_id,date,name,phone,best,created_at) VALUES (?,?,?,?,?,?,?,?)')
+    .run(crypto.randomBytes(12).toString('hex'), barber.id, service.id, date, name, phone, Number.isFinite(best) ? best : null, now);
+  whatsapp(phone, `You're on ${barber.name}'s standby list for ${fmtDay(C.dayStart(date) + 12 * 60 * C.MIN)}, ${name}. If an earlier slot opens we'll WhatsApp you a link; the first person to tap it gets the slot.`);
+  return [201, { ok: true }];
+}
+
+// First tap wins: books the earliest slot, moving the person's later booking (if any) in one transaction.
+function claimStandby(s, now = Date.now()) {
+  if (s.status !== 'waiting') return [409, { error: 'This standby offer has already been used.' }];
+  const slot = firstSlot(s.barber_id, s.service_id, s.date, now);
+  const mine = activeOn(s.phone, s.date);
+  if (mine && (mine.status !== 'booked' || (slot && mine.start <= slot))) return [409, { error: 'Your current booking is already the earliest available.' }];
+  if (!slot) return [409, { error: 'Sorry, someone else just took that slot. You are still on the standby list.' }];
+  let code, body;
+  db.exec('BEGIN');
+  try {
+    if (mine) db.prepare(`UPDATE bookings SET status='cancelled' WHERE id=?`).run(mine.id);
+    [code, body] = createBooking({ barberId: s.barber_id, serviceId: s.service_id, name: s.name, phone: s.phone, start: slot }, now);
+    if (code !== 201) throw 0;
+    db.prepare(`UPDATE standby SET status='booked' WHERE id=?`).run(s.id);
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK'); // never lose the customer's original booking
+    if (code && code !== 201) return [code, body];
+    throw e;
+  }
+  if (mine) offerGaps(mine.barber_id, s.date, now); // their old slot is now free for someone else
+  return [201, body];
 }
 
 const ADMIN_ACTIONS = {
@@ -189,11 +278,30 @@ async function handle(req, res) {
   if (p === '/api/slots') {
     const barber = barberById(q.barber), service = serviceById(q.service);
     if (!barber || !service) return send(res, 400, { error: 'bad barber or service' });
-    return send(res, 200, C.slots(timeline(barber.id, date), date, service.minutes, Date.now()));
+    const firsts = Object.fromEntries(C.config.barbers.map((b) => [b.id, firstSlot(b.id, service.id, date)]));
+    const alt = C.alternative(firsts, barber.id);
+    return send(res, 200, {
+      slots: C.slots(timeline(barber.id, date), date, service.minutes, Date.now()),
+      alt: alt && { ...alt, name: barberById(alt.barberId).name, level: barberById(alt.barberId).level, price: C.price(service, barberById(alt.barberId)) },
+    });
   }
   if (p === '/api/bookings' && req.method === 'POST') {
-    const [code, body] = await createBooking(await readJson(req));
+    const [code, body] = createBooking(await readJson(req));
     return send(res, code, body);
+  }
+  if (p === '/api/standby' && req.method === 'POST') {
+    const [code, body] = joinStandby(await readJson(req));
+    return send(res, code, body);
+  }
+  if ((m = p.match(/^\/api\/standby\/(\d+)(\/claim)?$/))) {
+    const s = db.prepare('SELECT * FROM standby WHERE id=?').get(Number(m[1]));
+    if (!s || !q.t || s.token !== q.t) return send(res, 404, { error: 'Standby entry not found' });
+    if (m[2] && req.method === 'POST') {
+      const [code, body] = claimStandby(s);
+      return send(res, code, body);
+    }
+    return send(res, 200, { name: s.name, status: s.status, barber: barberById(s.barber_id).name, service: serviceById(s.service_id).name,
+      slot: s.status === 'waiting' ? firstSlot(s.barber_id, s.service_id, s.date) ?? null : null });
   }
   if ((m = p.match(/^\/api\/bookings\/(\d+)$/))) {
     const b = findBooking(m[1], q.t);
@@ -203,6 +311,7 @@ async function handle(req, res) {
     const b = findBooking(m[1], q.t);
     if (!b) return send(res, 404, { error: 'Booking not found' });
     const r = db.prepare(`UPDATE bookings SET status='cancelled' WHERE id=? AND status IN ('booked','arrived')`).run(b.id);
+    if (r.changes) offerGaps(b.barber_id, C.dateOf(b.start));
     return r.changes ? send(res, 200, { ok: true }) : send(res, 409, { error: 'This booking can no longer be cancelled.' });
   }
   if ((m = p.match(/^\/api\/calendar\/(\d+)\.ics$/))) {
@@ -222,6 +331,8 @@ async function handle(req, res) {
     if ((m = p.match(/^\/api\/admin\/bookings\/(\d+)\/(\w+)$/)) && req.method === 'POST' && ADMIN_ACTIONS[m[2]]) {
       const [from, set] = ADMIN_ACTIONS[m[2]];
       const r = db.prepare(`UPDATE bookings SET ${set} WHERE id=:id AND status IN (${from})`).run({ id: Number(m[1]), ...(set.includes(':now') && { now: Date.now() }) });
+      const b = db.prepare('SELECT barber_id, start FROM bookings WHERE id=?').get(Number(m[1]));
+      if (r.changes) offerGaps(b.barber_id, C.dateOf(b.start)); // cancel, no-show or finishing early can free time
       return r.changes ? send(res, 200, { ok: true }) : send(res, 409, { error: 'Not allowed from the current status' });
     }
     return send(res, 404, { error: 'not found' });
@@ -241,4 +352,4 @@ if (require.main === module) {
   tick();
 }
 
-module.exports = { tick, createBooking, db };
+module.exports = { tick, createBooking, joinStandby, claimStandby, db };

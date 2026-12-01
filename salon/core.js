@@ -85,4 +85,13 @@ function slots(est, date, minutes, now) {
   return out;
 }
 
-module.exports = { MIN, GRACE_MIN, config, price, dayStart, dateOf, normalizePhone, estimate, noShows, freeIn, slots };
+// Suggest another barber when the chosen one has no slot or one 30+ min later. firsts: { barberId: firstSlotMs | undefined }
+function alternative(firsts, chosenId, minGainMin = 30) {
+  let best = null;
+  for (const [id, at] of Object.entries(firsts))
+    if (Number(id) !== Number(chosenId) && at && (!best || at < best.at)) best = { barberId: Number(id), at };
+  const mine = firsts[chosenId];
+  return best && (!mine || best.at <= mine - minGainMin * MIN) ? best : null;
+}
+
+module.exports = { MIN, GRACE_MIN, config, alternative, price, dayStart, dateOf, normalizePhone, estimate, noShows, freeIn, slots };

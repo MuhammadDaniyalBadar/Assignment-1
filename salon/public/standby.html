@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earlier Slot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Earlier <span>slot</span></h1><p><a class="gold" href="/">← Back to salon</a></p></header>
+<main style="max-width:480px">
+  <div class="card" id="card" aria-live="polite">Loading…</div>
+  <p class="error" id="err" role="alert"></p>
+</main>
+<script src="app.js"></script>
+<script>
+// A page with a button, not a link that books: WhatsApp link previews open links and would claim the slot.
+const qs = new URLSearchParams(location.search);
+const path = `/api/standby/${encodeURIComponent(qs.get('id'))}`;
+const token = `?t=${encodeURIComponent(qs.get('t'))}`;
+
+async function load() {
+  try {
+    const s = await api(path + token);
+    if (s.status !== 'waiting') return ($('#card').textContent = 'This offer has already been used. Check your WhatsApp for your booking link.');
+    $('#card').innerHTML = s.slot
+      ? `<p>${esc(s.name)}, ${esc(s.service)} with <strong>${esc(s.barber)}</strong></p><p class="big">${time(s.slot)}</p>
+         <p class="muted">First person to tap gets it. If you already have a later booking, it will be moved here.</p>
+         <button class="primary" id="claim">Book this slot</button>`
+      : 'Sorry, that slot has been taken. You are still on the standby list and will get another message if a slot opens.';
+    if (s.slot) $('#claim').onclick = claim;
+  } catch (e) { $('#card').textContent = e.message; }
+}
+
+async function claim() {
+  $('#claim').disabled = true;
+  try {
+    const r = await api(`${path}/claim${token}`, { method: 'POST' });
+    try { localStorage.setItem('booking', JSON.stringify(r)); } catch {}
+    location.href = `track.html?id=${r.id}&t=${r.token}`;
+  } catch (e) { $('#err').textContent = e.message; load(); }
+}
+load();
+</script>
+</body>
+</html>
