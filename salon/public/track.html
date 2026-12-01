@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Booking</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Your <span>turn</span></h1><p><a class="gold" href="/">← Back to salon</a></p></header>
+<main style="max-width:480px">
+  <div class="card" id="card" aria-live="polite">Loading…</div>
+  <p class="error" id="err" role="alert"></p>
+</main>
+<script src="app.js"></script>
+<script>
+const qs = new URLSearchParams(location.search);
+const path = `/api/bookings/${encodeURIComponent(qs.get('id'))}`;
+const token = `?t=${encodeURIComponent(qs.get('t'))}`;
+
+async function refresh() {
+  try {
+    const b = await api(path + token);
+    const live = ['booked', 'arrived'].includes(b.status);
+    $('#card').innerHTML = `
+      <p>${esc(b.name)}, ${esc(b.service)} with <strong>${esc(b.barber)}</strong> ${badge(b.status)}</p>
+      ${live ? `<p class="muted">Your turn at about</p><p class="big">${time(b.estStart)}</p>
+        <div class="stat"><span>People ahead of you</span><b>${b.ahead}</b></div>` : ''}
+      ${b.status === 'in_chair' ? '<p class="big">You are in the chair ✂</p>' : ''}
+      <div class="stat"><span>Booked time</span><b>${time(b.start)}</b></div>
+      <div class="stat"><span>Price</span><b>Rs ${b.price}</b></div>
+      ${live ? '<p class="muted">We hold your turn for 15 minutes after this time. You will get a WhatsApp reminder before your turn.</p><button id="cancel">Cancel booking</button>' : ''}`;
+    if (live) $('#cancel').onclick = cancel;
+  } catch (e) {
+    $('#card').textContent = e.message;
+  }
+}
+
+async function cancel() {
+  if (!confirm('Cancel this booking?')) return;
+  try {
+    await api(`${path}/cancel${token}`, { method: 'POST' });
+    try { localStorage.removeItem('booking'); } catch {}
+    refresh();
+  } catch (e) { $('#err').textContent = e.message; }
+}
+
+refresh();
+setInterval(refresh, 15000);
+</script>
+</body>
+</html>

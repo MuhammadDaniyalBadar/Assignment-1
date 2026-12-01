@@ -1,0 +1,10 @@
+{
+  "name": "salon",
+  "private": true,
+  "description": "Salon booking with live queue, WhatsApp messages and barber calendar",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "test": "node --test --no-warnings test.js"
+  }
+}

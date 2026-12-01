@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salon Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Salon <span>dashboard</span></h1></header>
+<main>
+  <form class="card row" id="login">
+    <label for="pin" style="margin:0">PIN</label>
+    <input id="pin" type="password" inputmode="numeric" style="width:140px" autocomplete="current-password">
+    <label for="date" style="margin:0">Day</label>
+    <input id="date" type="date" style="width:170px">
+    <button>Open</button>
+  </form>
+  <p class="error" id="err" role="alert"></p>
+  <div class="grid" id="day"></div>
+</main>
+<script src="app.js"></script>
+<script>
+const ACTIONS = {
+  booked: [['arrive', 'Arrived'], ['start', 'Start'], ['no_show', 'No-show'], ['cancel', 'Cancel']],
+  arrived: [['start', 'Start'], ['no_show', 'No-show'], ['cancel', 'Cancel']],
+  in_chair: [['done', 'Done']],
+};
+let pin = '';
+try { pin = sessionStorage.getItem('pin') || ''; } catch {}
+$('#pin').value = pin;
+
+async function load() {
+  if (!pin) return;
+  const date = $('#date').value;
+  try {
+    const day = await api(`/api/admin/day${date ? `?date=${date}` : ''}`, { headers: { 'x-pin': pin } });
+    $('#err').textContent = '';
+    $('#day').innerHTML = day.map((b) => {
+      const earned = b.bookings.filter((x) => x.status === 'done').reduce((s, x) => s + x.price, 0);
+      const ics = `${location.origin}/api/calendar/${b.id}.ics?pin=${encodeURIComponent(pin)}`;
+      return `<div class="card">
+        <div class="row" style="justify-content:space-between"><strong>${esc(b.name)}</strong><span class="muted">Rs ${earned} done</span></div>
+        <table>${b.bookings.map((x) => `<tr>
+          <td><b>${time(x.start)}</b>${x.estStart && x.estStart - x.start > 60000 ? `<br><span class="muted">≈ ${time(x.estStart)}</span>` : ''}</td>
+          <td>${esc(x.name)}<br><a class="muted" href="https://wa.me/${x.phone}">+${x.phone}</a></td>
+          <td>${badge(x.status)}<div class="row" style="margin-top:4px">${(ACTIONS[x.status] || []).map(([a, l]) => `<button data-id="${x.id}" data-a="${a}">${l}</button>`).join('')}</div></td>
+        </tr>`).join('') || '<tr><td class="muted">No bookings</td></tr>'}</table>
+        <p class="muted">Phone calendar: <a class="gold" href="${esc(ics)}">subscribe (.ics)</a></p>
+      </div>`;
+    }).join('');
+  } catch (e) { $('#err').textContent = e.message; }
+}
+
+$('#login').onsubmit = (e) => {
+  e.preventDefault();
+  pin = $('#pin').value;
+  try { sessionStorage.setItem('pin', pin); } catch {}
+  load();
+};
+$('#day').onclick = async (e) => {
+  const { id, a } = e.target.dataset;
+  if (!a) return;
+  if (['no_show', 'cancel'].includes(a) && !confirm(`Mark as ${a.replace('_', '-')}?`)) return;
+  try { await api(`/api/admin/bookings/${id}/${a}`, { method: 'POST', headers: { 'x-pin': pin } }); } catch (err) { $('#err').textContent = err.message; }
+  load();
+};
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>

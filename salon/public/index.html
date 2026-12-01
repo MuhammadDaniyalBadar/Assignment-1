@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a Barber</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 id="salon">Salon</h1>
+  <p class="muted" id="hours"></p>
+  <p id="mine"></p>
+</header>
+<main>
+  <h2>Live right now</h2>
+  <p class="muted">Updates every 15 seconds.</p>
+  <div class="grid" id="board" aria-live="polite"></div>
+
+  <h2>Menu</h2>
+  <div class="card scroll"><table id="menu"></table></div>
+
+  <h2>Book your turn</h2>
+  <form class="card" id="form">
+    <div class="grid">
+      <div><label for="barber">Barber</label><select id="barber"></select></div>
+      <div><label for="service">Service</label><select id="service"></select></div>
+      <div><label for="date">Day</label><select id="date"></select></div>
+    </div>
+    <label>Time <span id="price" class="gold"></span></label>
+    <div class="slots" id="slots"></div>
+    <div class="grid">
+      <div><label for="name">Your name</label><input id="name" autocomplete="name" required maxlength="40"></div>
+      <div><label for="phone">WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="0300 1234567" required></div>
+    </div>
+    <button class="primary" id="submit" disabled>Choose a time</button>
+    <p class="error" id="err" role="alert"></p>
+  </form>
+</main>
+<script src="app.js"></script>
+<script>
+let menu, picked = null;
+
+function renderBoard(status) {
+  $('#board').innerHTML = status.map((s) => {
+    const b = menu.barbers.find((x) => x.id === s.id);
+    const q = s.queue.slice(0, 5).map((x) => `<li><span>${esc(x.who)} ${badge(x.status)}</span><span>${time(x.at)}</span></li>`).join('');
+    return `<div class="card ${b.id === 1 ? 'owner' : ''}">
+      <div class="row" style="justify-content:space-between"><strong>${esc(b.name)}</strong><span class="muted">${esc(b.level)}</span></div>
+      <div class="stat"><span>In chair</span><b>${s.inChairMin == null ? 'Nobody' : mins(s.inChairMin) + ' left'}</b></div>
+      <div class="stat"><span>Waiting (next hour)</span><b>${s.waiting}</b></div>
+      <div class="stat"><span>Booked today</span><b>${s.bookedToday}</b></div>
+      <div class="stat"><span>Free in</span><b>${s.freeIn == null ? '–' : mins(s.freeIn)}</b></div>
+      <div class="stat"><span>Next free slot</span><b>${s.nextSlot ? time(s.nextSlot) : 'Full today'}</b></div>
+      ${q ? `<ul class="queue">${q}</ul>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function loadSlots() {
+  picked = null;
+  updateSubmit();
+  const svc = menu.services.find((s) => s.id === $('#service').value);
+  $('#price').textContent = `· Rs ${svc.prices[$('#barber').value]} · ${svc.minutes} min`;
+  const slots = await api(`/api/slots?barber=${$('#barber').value}&service=${svc.id}&date=${$('#date').value}`);
+  $('#slots').innerHTML = slots.length
+    ? slots.map((t) => `<button type="button" aria-pressed="false" data-t="${t}">${time(t)}</button>`).join('')
+    : '<span class="muted">No free time on this day. Try another day or barber.</span>';
+}
+
+function updateSubmit() {
+  $('#submit').disabled = !picked;
+  $('#submit').textContent = picked ? `Book ${time(picked)}` : 'Choose a time';
+}
+
+$('#slots').onclick = (e) => {
+  const t = e.target.dataset.t;
+  if (!t) return;
+  $('#slots').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.target));
+  picked = Number(t);
+  updateSubmit();
+};
+
+$('#form').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#err').textContent = '';
+  $('#submit').disabled = true;
+  try {
+    const r = await api('/api/bookings', { method: 'POST', body: JSON.stringify({
+      barberId: Number($('#barber').value), serviceId: $('#service').value, start: picked,
+      name: $('#name').value, phone: $('#phone').value }) });
+    try { localStorage.setItem('booking', JSON.stringify(r)); } catch {}
+    location.href = `track.html?id=${r.id}&t=${r.token}`;
+  } catch (err) {
+    $('#err').textContent = err.message;
+    loadSlots();
+  }
+};
+
+(async () => {
+  menu = await api('/api/menu');
+  document.title = menu.salonName;
+  $('#salon').innerHTML = esc(menu.salonName).replace(/^(\S+)/, '<span>$1</span>');
+  const hhmm = (m) => time(new Date(`2026-01-01T${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00+05:00`));
+  $('#hours').textContent = `Open daily ${hhmm(menu.open)} – ${hhmm(menu.close)} · we hold your turn ${menu.graceMin} min`;
+  $('#menu').innerHTML = `<tr><th>Service</th><th class="num">Time</th>${menu.barbers.map((b) => `<th class="num">${esc(b.name)}</th>`).join('')}</tr>` +
+    menu.services.map((s) => `<tr><td>${esc(s.name)}</td><td class="num">${s.minutes}m</td>${menu.barbers.map((b) => `<td class="num">Rs ${s.prices[b.id]}</td>`).join('')}</tr>`).join('');
+  $('#barber').innerHTML = menu.barbers.map((b) => `<option value="${b.id}">${esc(b.name)} – ${esc(b.level)}</option>`).join('');
+  $('#service').innerHTML = menu.services.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('#date').innerHTML = [...Array(7)].map((_, i) => {
+    const d = new Date(Date.parse(menu.today + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10);
+    return `<option value="${d}">${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayLabel(d)}</option>`;
+  }).join('');
+  ['#barber', '#service', '#date'].forEach((s) => ($(s).onchange = loadSlots));
+  try {
+    const mine = JSON.parse(localStorage.getItem('booking'));
+    if (mine) $('#mine').innerHTML = `<a class="gold" href="track.html?id=${Number(mine.id)}&t=${encodeURIComponent(mine.token)}">View my booking →</a>`;
+  } catch {}
+  const refresh = async () => renderBoard(await api('/api/status'));
+  refresh();
+  setInterval(refresh, 15000);
+  loadSlots();
+})();
+</script>
+</body>
+</html>
