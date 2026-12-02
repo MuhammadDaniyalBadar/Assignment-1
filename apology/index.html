@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I Have Something to Say 🥺</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Dancing+Script:wght@500;700&family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --purple:#4B3B82; --purple2:#6B55B5; --ink:#2b2340; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Poppins',system-ui,sans-serif; color:var(--ink); min-height:100vh; overflow:hidden;
+    background:radial-gradient(circle at 20% 20%,#fdeef6 0,transparent 40%),radial-gradient(circle at 80% 80%,#ece8ff 0,transparent 40%),#fff; }
+  #floaters { position:fixed; inset:0; pointer-events:none; z-index:0; }
+  .floater { position:absolute; bottom:-40px; animation:rise linear forwards; opacity:.7; }
+  @keyframes rise { to { transform:translateY(-110vh) rotate(25deg); opacity:0; } }
+
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:24px; gap:18px; z-index:1; opacity:0; pointer-events:none; transform:translateY(20px);
+    transition:opacity .6s ease, transform .6s ease; }
+  .screen.active { opacity:1; pointer-events:auto; transform:none; }
+
+  h1 { font-family:'Playfair Display',serif; font-size:clamp(1.6rem,5vw,2.4rem); }
+  .script { font-family:'Dancing Script',cursive; font-size:clamp(1.3rem,4vw,1.7rem); color:#7a6aa8; min-height:2.2em; }
+  .big { font-size:clamp(5rem,18vw,8rem); animation:bob 2.5s ease-in-out infinite; }
+  @keyframes bob { 50% { transform:translateY(-10px) rotate(-3deg); } }
+  .bear { position:relative; display:inline-block; }
+  .bear .sign { position:absolute; left:50%; bottom:6%; transform:translateX(-50%) rotate(-6deg); background:#c8955f; color:#fff;
+    font-family:'Dancing Script',cursive; font-weight:700; font-size:1.1rem; padding:4px 12px; border-radius:10px; white-space:nowrap; }
+
+  .btn { border:0; cursor:pointer; font:600 1rem 'Poppins',sans-serif; color:#fff; padding:14px 34px; border-radius:999px;
+    background:linear-gradient(135deg,var(--purple2),var(--purple)); box-shadow:0 8px 24px rgba(75,59,130,.35);
+    transition:transform .2s, box-shadow .2s; }
+  .btn:hover { transform:translateY(-2px) scale(1.03); box-shadow:0 12px 30px rgba(75,59,130,.45); }
+  .btn:focus-visible { outline:3px solid #b9a8ff; outline-offset:3px; }
+
+  /* envelope */
+  .envelope { position:relative; width:220px; height:150px; background:#f5c84c; border-radius:10px; box-shadow:0 12px 30px rgba(0,0,0,.12); }
+  .envelope::before { content:''; position:absolute; inset:0; border-radius:10px;
+    background:linear-gradient(135deg,transparent 49%,#e8b73a 50%) left/50% 100% no-repeat, linear-gradient(225deg,transparent 49%,#e8b73a 50%) right/50% 100% no-repeat; }
+  .flap { position:absolute; top:0; left:0; width:100%; height:100%; transform-origin:top; transition:transform .8s ease; z-index:2;
+    clip-path:polygon(0 0,100% 0,50% 60%); background:#f0bd3a; }
+  .seal { position:absolute; left:50%; top:52%; transform:translate(-50%,-50%); z-index:3; width:42px; height:42px; border-radius:50%;
+    background:#d9534f; color:#fff; display:grid; place-items:center; font-weight:700; transition:opacity .3s; }
+  .envelope.open .flap { transform:rotateX(180deg); }
+  .envelope.open .seal { opacity:0; }
+
+  /* note */
+  .note { background:#eef8f1; border-radius:22px; padding:30px 28px; max-width:420px; width:100%; box-shadow:0 14px 40px rgba(0,0,0,.08); text-align:left; }
+  .note h2 { font-family:'Dancing Script',cursive; font-size:2rem; margin-bottom:12px; }
+  .note p { font-family:'Dancing Script',cursive; font-size:1.5rem; line-height:1.4; min-height:4.5em; }
+  .note .sign-off { text-align:right; margin-top:10px; font-family:'Dancing Script',cursive; font-size:1.4rem; }
+  .note .sticker { text-align:center; font-size:3rem; margin-top:8px; }
+
+  /* forgive */
+  .badge { font-size:.75rem; font-weight:600; letter-spacing:.12em; color:var(--purple); }
+  .meter { width:260px; height:10px; border-radius:99px; background:#eee; overflow:hidden; }
+  .meter span { display:block; height:100%; width:70%; background:linear-gradient(90deg,#ffb3d1,#8b7bd8); transition:width .4s; }
+  .btn.wide { padding:16px 60px; font-size:1.1rem; background:linear-gradient(110deg,var(--purple) 40%,#8b7bd8 50%,var(--purple) 60%) 0/250%;
+    animation:shimmer 3s linear infinite; }
+  @keyframes shimmer { to { background-position:-250% 0; } }
+  #nope { position:relative; background:#f1eefb; color:var(--purple); border:0; border-radius:999px; padding:6px 16px; font:500 .85rem 'Poppins';
+    cursor:pointer; transition:transform .25s; }
+  .muted { font-size:.85rem; color:#8a82a3; }
+
+  /* gallery */
+  .gallery { display:flex; gap:18px; overflow-x:auto; scroll-snap-type:x mandatory; max-width:100vw; padding:20px 30px; scrollbar-width:none; }
+  .gallery::-webkit-scrollbar { display:none; }
+  .polaroid { flex:0 0 220px; scroll-snap-align:center; background:#fff; padding:12px 12px 40px; box-shadow:0 10px 26px rgba(0,0,0,.12); border-radius:4px; }
+  .polaroid:nth-child(odd) { transform:rotate(-4deg); } .polaroid:nth-child(even) { transform:rotate(3deg); }
+  .polaroid .ph { width:100%; aspect-ratio:1; background:linear-gradient(135deg,#ffe0ef,#e3dcff); display:grid; place-items:center; font-size:4rem; overflow:hidden; }
+  .polaroid img { width:100%; height:100%; object-fit:cover; }
+  .dots { display:flex; gap:6px; align-items:center; font-size:.8rem; color:#8a82a3; }
+  .dots i { width:7px; height:7px; border-radius:50%; background:#d4cdee; }
+  .dots i.on { background:var(--purple); }
+  .glass { max-width:420px; padding:18px 22px; border-radius:20px; background:rgba(255,255,255,.55); backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,.8); box-shadow:0 8px 24px rgba(75,59,130,.12); font-style:italic; }
+  @media (prefers-reduced-motion:reduce) { *, *::before { animation:none !important; transition:none !important; } }
+</style>
+</head>
+<body>
+<div id="floaters" aria-hidden="true"></div>
+
+<!-- 1 Intro -->
+<section class="screen active" data-step="0">
+  <div class="bear big"><span>🧸</span><span class="sign">I'm Sorry</span></div>
+  <h1><span class="to"></span>, 🥺 I Have Something to Say 🫣</h1>
+  <p class="script">I just want a chance to say this properly.</p>
+  <button class="btn next">Hear me out ✨</button>
+</section>
+
+<!-- 2 -->
+<section class="screen" data-step="1">
+  <div class="big">🐻💔🐰</div>
+  <h1>I Know I Hurt You</h1>
+  <p class="script type">I never wanted to be the reason you felt this way. ❤️‍🩹</p>
+  <button class="btn next">Next →</button>
+</section>
+
+<!-- 3 -->
+<section class="screen" data-step="2">
+  <div class="big">🥺</div>
+  <h1>I'm Truly Sorry</h1>
+  <p class="script type">I want to make it up to you... 🥺❤️</p>
+  <button class="btn next">Next →</button>
+</section>
+
+<!-- 4 Envelope -->
+<section class="screen" data-step="3">
+  <p class="script">I wanted to say this the right way,<br>Here it goes...</p>
+  <div class="envelope" id="envelope"><div class="flap"></div><div class="seal">💌</div></div>
+  <button class="btn" id="unseal">Unseal it 💌</button>
+</section>
+
+<!-- 5 Note -->
+<section class="screen" data-step="4">
+  <div class="note">
+    <h2>Hi <span class="to"></span>, 💙</h2>
+    <p class="type">I let my ego talk when my heart just wanted peace. I choose us.</p>
+    <div class="sign-off">- <span class="from"></span> 🤍</div>
+    <div class="sticker">🐱💐</div>
+  </div>
+  <button class="btn next">Next →</button>
+</section>
+
+<!-- 6 Forgive -->
+<section class="screen" data-step="5">
+  <h1>Can you forgive me? 🥺</h1>
+  <div class="badge">💙 HOW CLOSE ARE WE?</div>
+  <div class="meter"><span id="meter"></span></div>
+  <p class="script" id="status">Whenever you're ready.. 🥺</p>
+  <button class="btn wide" id="yes">I forgive you 🫂</button>
+  <button id="nope">Nope 🙈</button>
+  <p class="muted">💙 <span class="from"></span> is right here, waiting...</p>
+</section>
+
+<!-- 7 Gallery -->
+<section class="screen" data-step="6">
+  <h1>You have no idea what this means 💙</h1>
+  <p class="script">You just made my day 🙏 - <span class="from"></span></p>
+  <div class="gallery" id="gallery"></div>
+  <div class="dots" id="dots"></div>
+  <div class="glass">"Loving someone isn't about never messing up — it's about always coming back. 🫂✨"</div>
+</section>
+
+<script>
+  // Personalise via URL: index.html?to=Sara&from=Kabir
+  const q = new URLSearchParams(location.search);
+  const TO = q.get('to') || 'Sara', FROM = q.get('from') || 'Kabir';
+  // Put your photo paths here (e.g. 'photos/1.jpg'); emojis are used as placeholders.
+  const PHOTOS = ['💑', '🌅', '🍦', '🎡', '📸'];
+
+  document.querySelectorAll('.to').forEach(e => e.textContent = TO);
+  document.querySelectorAll('.from').forEach(e => e.textContent = FROM);
+
+  const screens = [...document.querySelectorAll('.screen')];
+  let step = 0;
+  function go(n) {
+    screens[step].classList.remove('active');
+    step = n;
+    screens[step].classList.add('active');
+    screens[step].querySelectorAll('.type').forEach(typewrite);
+  }
+  document.querySelectorAll('.next').forEach(b => b.onclick = () => go(step + 1));
+
+  function typewrite(el) {
+    const text = el.dataset.text ??= el.textContent;
+    const chars = [...text]; // spread keeps emojis intact
+    el.textContent = '';
+    let i = 0;
+    const t = setInterval(() => { el.textContent += chars[i++] ?? ''; if (i >= chars.length) clearInterval(t); }, 45);
+  }
+
+  // floating hearts & emojis
+  const FLOAT = ['💜','💗','💙','❤️','🥺','💔','🩹','🙈','🫣','🙏','✨'];
+  const floaters = document.getElementById('floaters');
+  function spawn(burst) {
+    const s = document.createElement('span');
+    s.className = 'floater';
+    s.textContent = FLOAT[Math.random() * FLOAT.length | 0];
+    s.style.left = (burst ? 30 + Math.random() * 40 : Math.random() * 100) + 'vw';
+    s.style.fontSize = 14 + Math.random() * 20 + 'px';
+    s.style.animationDuration = (burst ? 3 : 7 + Math.random() * 6) + 's';
+    floaters.appendChild(s);
+    s.addEventListener('animationend', () => s.remove());
+  }
+  setInterval(() => spawn(false), 700);
+  const burst = n => { for (let i = 0; i < n; i++) setTimeout(() => spawn(true), i * 60); };
+
+  // envelope
+  document.getElementById('unseal').onclick = () => {
+    document.getElementById('envelope').classList.add('open');
+    burst(20);
+    setTimeout(() => go(4), 1400);
+  };
+
+  // forgive screen: "Nope" runs away and shrinks, meter teases
+  const nope = document.getElementById('nope'), status = document.getElementById('status'), meter = document.getElementById('meter');
+  let tries = 0;
+  const dodge = () => {
+    tries++;
+    const scale = Math.max(0.3, 1 - tries * 0.15);
+    nope.style.transform = `translate(${(Math.random() - .5) * 240}px, ${(Math.random() - .5) * 120}px) scale(${scale})`;
+    meter.style.width = Math.min(95, 70 + tries * 5) + '%';
+    status.textContent = "Almost there — but only if you're ready.";
+  };
+  nope.addEventListener('mouseenter', dodge);
+  nope.addEventListener('click', e => { e.preventDefault(); dodge(); });
+  document.getElementById('yes').onclick = () => { meter.style.width = '100%'; burst(40); setTimeout(() => go(6), 900); };
+
+  // gallery
+  const gallery = document.getElementById('gallery'), dots = document.getElementById('dots');
+  gallery.innerHTML = PHOTOS.map(p => `<div class="polaroid"><div class="ph">${/\.(jpe?g|png|webp|gif)$/i.test(p) ? `<img src="${p}" alt="">` : p}</div></div>`).join('');
+  dots.innerHTML = PHOTOS.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('') + '&nbsp; Swipe to see more';
+  gallery.addEventListener('scroll', () => {
+    const i = Math.round(gallery.scrollLeft / (gallery.scrollWidth - gallery.clientWidth || 1) * (PHOTOS.length - 1));
+    [...dots.querySelectorAll('i')].forEach((d, j) => d.classList.toggle('on', j === i));
+  });
+</script>
+</body>
+</html>
