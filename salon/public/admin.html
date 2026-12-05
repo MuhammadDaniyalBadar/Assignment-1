@@ -4,66 +4,157 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Salon Dashboard</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  main { max-width: 1200px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin: 16px 0; }
+  .bar input { width: 170px; margin: 0; }
+  .stats .stat { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+  .stats { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-bottom: 16px; }
+  .stats .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .stat b { display: block; font: 700 1.6rem/1.2 Oswald, sans-serif; }
+  .stat span { color: var(--muted); font-size: .85rem; }
+  .barber h3 { margin: 0; font: 600 1.4rem Oswald, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+  .state { font-size: .9rem; margin: 2px 0 12px; }
+  .state.busy { color: var(--gold); } .state.free { color: var(--green); }
+  .sec { color: var(--muted); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; margin: 14px 0 6px; }
+  .item { display: grid; grid-template-columns: 76px 1fr; gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .item .t { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .item .t small { display: block; color: var(--muted); font-weight: 400; }
+  .item .who { min-width: 0; }
+  .item .who small { color: var(--muted); }
+  .item .who a { color: var(--muted); font-size: .85rem; }
+  .acts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .acts button { padding: 6px 12px; font-size: .9rem; }
+  .acts button.go { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  .acts button.quiet { border-color: var(--line); color: var(--muted); }
+  .now { background: #1d0b0e; border: 1px solid var(--brand); border-radius: 10px; padding: 10px 12px; }
+  .now .item { border: 0; padding: 0; }
+  details.past summary { cursor: pointer; color: var(--muted); font-size: .9rem; margin-top: 12px; }
+  details.past .item { opacity: .75; }
+  .empty { color: var(--muted); font-size: .9rem; padding: 8px 0; }
+  #login { max-width: 360px; margin: 24px auto; }
+</style>
 </head>
 <body>
 <header><h1>Salon <span>dashboard</span></h1></header>
 <main>
-  <form class="card row" id="login">
-    <label for="pin" style="margin:0">PIN</label>
-    <input id="pin" type="password" style="width:140px" autocomplete="current-password">
-    <label for="date" style="margin:0">Day</label>
-    <input id="date" type="date" style="width:170px">
-    <button>Open</button>
-    <span class="row" id="demo" hidden>
-      <button type="button" data-demo="seed">Load sample day</button>
-      <button type="button" data-demo="clear">Clear all bookings</button>
-    </span>
+  <form class="card" id="login" hidden>
+    <label for="pin" style="margin-top:0">Enter PIN</label>
+    <input id="pin" type="password" autocomplete="current-password" required>
+    <button class="primary">Open dashboard</button>
+    <p class="error" id="loginErr" role="alert"></p>
   </form>
-  <p class="error" id="err" role="alert"></p>
-  <div class="grid" id="day"></div>
+
+  <div id="app" hidden>
+    <div class="bar">
+      <div class="row">
+        <button type="button" id="prev" aria-label="Previous day">‹</button>
+        <input id="date" type="date" aria-label="Day">
+        <button type="button" id="next" aria-label="Next day">›</button>
+        <button type="button" id="today">Today</button>
+      </div>
+      <button type="button" id="lock" class="quiet">Lock</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <p class="error" id="err" role="alert"></p>
+    <div class="grid" id="day"></div>
+    <details id="demo" class="past" hidden style="margin-top:32px">
+      <summary>Demo tools</summary>
+      <div class="row" style="margin-top:8px">
+        <button type="button" data-demo="seed">Load sample day</button>
+        <button type="button" data-demo="clear">Clear all bookings</button>
+      </div>
+    </details>
+  </div>
 </main>
 <script src="app.js"></script>
 <script>
+const ACTIVE = ['booked', 'arrived', 'in_chair'];
+// primary action first; the rest are shown quieter
 const ACTIONS = {
-  booked: [['arrive', 'Arrived'], ['start', 'Start'], ['no_show', 'No-show'], ['cancel', 'Cancel']],
-  arrived: [['start', 'Start'], ['no_show', 'No-show'], ['cancel', 'Cancel']],
-  in_chair: [['done', 'Done']],
+  booked: [['start', 'Start', 'go'], ['arrive', 'Arrived'], ['no_show', 'No-show', 'quiet'], ['cancel', 'Cancel', 'quiet']],
+  arrived: [['start', 'Start', 'go'], ['no_show', 'No-show', 'quiet'], ['cancel', 'Cancel', 'quiet']],
+  in_chair: [['done', 'Done', 'go']],
 };
-let pin = '';
+let pin = '', services = {}, today = '';
 try { pin = sessionStorage.getItem('pin') || ''; } catch {}
-$('#pin').value = pin;
+
+const rs = (n) => `Rs ${n.toLocaleString('en-PK')}`;
+const acts = (x) => `<div class="acts">${(ACTIONS[x.status] || []).map(([a, l, c = '']) =>
+  `<button class="${c}" data-id="${x.id}" data-a="${a}">${l}</button>`).join('')}</div>`;
+const item = (x, withActs = true) => {
+  const late = x.estStart && x.estStart - x.start > 60000;
+  return `<div class="item">
+    <div class="t">${time(x.start)}${late ? `<small>≈ ${time(x.estStart)}</small>` : ''}</div>
+    <div class="who"><b>${esc(x.name)}</b> ${x.status === 'arrived' || !withActs ? badge(x.status) : ''}<br>
+      <small>${esc(services[x.service_id] || x.service_id)} · ${rs(x.price)}</small> ·
+      <a href="https://wa.me/${x.phone}" target="_blank" rel="noopener">WhatsApp</a></div>
+    ${withActs ? acts(x) : ''}
+  </div>`;
+};
+
+function render(day) {
+  const all = day.flatMap((b) => b.bookings);
+  const done = all.filter((x) => x.status === 'done');
+  $('#stats').innerHTML = [
+    [rs(done.reduce((s, x) => s + x.price, 0)), 'Earned'],
+    [done.length, 'Customers done'],
+    [all.filter((x) => ACTIVE.includes(x.status)).length, 'Still to come'],
+    [all.filter((x) => x.status === 'no_show').length, 'No-shows'],
+  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+
+  $('#day').innerHTML = day.map((b) => {
+    const chair = b.bookings.find((x) => x.status === 'in_chair');
+    const next = b.bookings.filter((x) => ['booked', 'arrived'].includes(x.status)).sort((p, q) => (p.estStart || p.start) - (q.estStart || q.start));
+    const past = b.bookings.filter((x) => !ACTIVE.includes(x.status));
+    const earned = past.filter((x) => x.status === 'done').reduce((s, x) => s + x.price, 0);
+    const state = chair
+      ? `<p class="state busy">Busy · free ≈ ${time((chair.estStart || chair.start) + chair.minutes * 60000)}</p>`
+      : `<p class="state free">Free now${next[0] ? ` · next at ${time(next[0].estStart || next[0].start)}` : ''}</p>`;
+    return `<section class="card barber">
+      <div class="row" style="justify-content:space-between"><h3>${esc(b.name)}</h3><span class="muted">${rs(earned)} today</span></div>
+      ${state}
+      ${chair ? `<div class="sec">In the chair</div><div class="now">${item(chair)}</div>` : ''}
+      <div class="sec">Up next (${next.length})</div>
+      ${next.map((x) => item(x)).join('') || '<p class="empty">No one waiting</p>'}
+      ${past.length ? `<details class="past"><summary>Finished, no-show &amp; cancelled (${past.length})</summary>${past.map((x) => item(x, false)).join('')}</details>` : ''}
+      <p class="muted" style="margin-top:12px">Phone calendar: <a class="gold" href="${esc(`${location.origin}/api/calendar/${b.id}.ics?pin=${encodeURIComponent(pin)}`)}">subscribe (.ics)</a></p>
+    </section>`;
+  }).join('');
+}
 
 async function load() {
-  if (!pin) return;
-  const date = $('#date').value;
+  if (!pin) return show(false);
   try {
-    const day = await api(`/api/admin/day${date ? `?date=${date}` : ''}`, { headers: { 'x-pin': pin } });
+    const day = await api(`/api/admin/day?date=${$('#date').value || today}`, { headers: { 'x-pin': pin } });
     $('#err').textContent = '';
-    $('#day').innerHTML = day.map((b) => {
-      const earned = b.bookings.filter((x) => x.status === 'done').reduce((s, x) => s + x.price, 0);
-      const ics = `${location.origin}/api/calendar/${b.id}.ics?pin=${encodeURIComponent(pin)}`;
-      return `<div class="card">
-        <div class="row" style="justify-content:space-between"><strong>${esc(b.name)}</strong><span class="muted">Rs ${earned} done</span></div>
-        <table>${b.bookings.map((x) => `<tr>
-          <td><b>${time(x.start)}</b>${x.estStart && x.estStart - x.start > 60000 ? `<br><span class="muted">≈ ${time(x.estStart)}</span>` : ''}</td>
-          <td>${esc(x.name)} ${badge(x.status)}<br><a class="muted" href="https://wa.me/${x.phone}">+${x.phone}</a><div class="row" style="margin-top:6px">${(ACTIONS[x.status] || []).map(([a, l]) => `<button data-id="${x.id}" data-a="${a}">${l}</button>`).join('')}</div></td>
-        </tr>`).join('') || '<tr><td class="muted">No bookings</td></tr>'}</table>
-        <p class="muted">Phone calendar: <a class="gold" href="${esc(ics)}">subscribe (.ics)</a></p>
-      </div>`;
-    }).join('');
-  } catch (e) { $('#err').textContent = e.message; }
+    show(true);
+    render(day);
+  } catch (e) {
+    if (/pin|unauthor/i.test(e.message)) { pin = ''; show(false); $('#loginErr').textContent = 'Wrong PIN'; }
+    else $('#err').textContent = e.message;
+  }
 }
+function show(on) { $('#app').hidden = !on; $('#login').hidden = on; }
+const shiftDay = (n) => { const d = new Date(($('#date').value || today) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); $('#date').value = d.toISOString().slice(0, 10); load(); };
 
 $('#login').onsubmit = (e) => {
   e.preventDefault();
   pin = $('#pin').value;
   try { sessionStorage.setItem('pin', pin); } catch {}
+  $('#loginErr').textContent = '';
   load();
 };
+$('#lock').onclick = () => { pin = ''; try { sessionStorage.removeItem('pin'); } catch {} $('#pin').value = ''; show(false); };
+$('#prev').onclick = () => shiftDay(-1);
+$('#next').onclick = () => shiftDay(1);
+$('#today').onclick = () => { $('#date').value = today; load(); };
+$('#date').onchange = load;
 $('#day').onclick = async (e) => {
   const { id, a } = e.target.dataset;
   if (!a) return;
-  if (['no_show', 'cancel'].includes(a) && !confirm(`Mark as ${a.replace('_', '-')}?`)) return;
+  if (['no_show', 'cancel'].includes(a) && !confirm(a === 'cancel' ? 'Cancel this booking?' : 'Mark as no-show? The customer gets a WhatsApp.')) return;
+  e.target.disabled = true;
   try { await api(`/api/admin/bookings/${id}/${a}`, { method: 'POST', headers: { 'x-pin': pin } }); } catch (err) { $('#err').textContent = err.message; }
   load();
 };
@@ -73,9 +164,15 @@ $('#demo').onclick = async (e) => {
   try { await api(`/api/admin/demo/${what}`, { method: 'POST', headers: { 'x-pin': pin } }); } catch (err) { $('#err').textContent = err.message; }
   load();
 };
-api('/api/menu').then((m) => ($('#demo').hidden = !m.demo)).catch(() => {});
-load();
-setInterval(load, 15000);
+
+api('/api/menu').then((m) => {
+  services = Object.fromEntries(m.services.map((s) => [s.id, s.name]));
+  today = m.today;
+  $('#date').value = today;
+  $('#demo').hidden = !m.demo;
+  load();
+}).catch((e) => ($('#err').textContent = e.message));
+setInterval(() => !$('#app').hidden && load(), 15000);
 </script>
 </body>
 </html>
