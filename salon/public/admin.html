@@ -42,8 +42,7 @@ async function load() {
         <div class="row" style="justify-content:space-between"><strong>${esc(b.name)}</strong><span class="muted">Rs ${earned} done</span></div>
         <table>${b.bookings.map((x) => `<tr>
           <td><b>${time(x.start)}</b>${x.estStart && x.estStart - x.start > 60000 ? `<br><span class="muted">≈ ${time(x.estStart)}</span>` : ''}</td>
-          <td>${esc(x.name)}<br><a class="muted" href="https://wa.me/${x.phone}">+${x.phone}</a></td>
-          <td>${badge(x.status)}<div class="row" style="margin-top:4px">${(ACTIONS[x.status] || []).map(([a, l]) => `<button data-id="${x.id}" data-a="${a}">${l}</button>`).join('')}</div></td>
+          <td>${esc(x.name)} ${badge(x.status)}<br><a class="muted" href="https://wa.me/${x.phone}">+${x.phone}</a><div class="row" style="margin-top:6px">${(ACTIONS[x.status] || []).map(([a, l]) => `<button data-id="${x.id}" data-a="${a}">${l}</button>`).join('')}</div></td>
         </tr>`).join('') || '<tr><td class="muted">No bookings</td></tr>'}</table>
         <p class="muted">Phone calendar: <a class="gold" href="${esc(ics)}">subscribe (.ics)</a></p>
       </div>`;
