@@ -109,7 +109,7 @@ function render(day) {
     const past = b.bookings.filter((x) => !ACTIVE.includes(x.status));
     const earned = past.filter((x) => x.status === 'done').reduce((s, x) => s + x.price, 0);
     const state = chair
-      ? `<p class="state busy">Busy · free ≈ ${time((chair.estStart || chair.start) + chair.minutes * 60000)}</p>`
+      ? `<p class="state busy">Busy · free ≈ ${time(Math.max(Date.now(), (chair.estStart || chair.start) + chair.minutes * 60000))}</p>`
       : `<p class="state free">Free now${next[0] ? ` · next at ${time(next[0].estStart || next[0].start)}` : ''}</p>`;
     return `<section class="card barber">
       <div class="row" style="justify-content:space-between"><h3>${esc(b.name)}</h3><span class="muted">${rs(earned)} today</span></div>

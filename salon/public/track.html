@@ -28,7 +28,7 @@ async function refresh() {
       ${b.status === 'in_chair' ? '<p class="big">You are in the chair ✂</p>' : ''}
       <div class="stat"><span>Booked time</span><b>${time(b.start)}</b></div>
       <div class="stat"><span>Price</span><b>Rs ${b.price}</b></div>
-      ${live ? '<p class="muted">We hold your turn for 15 minutes after this time. You will get a WhatsApp reminder before your turn.</p><button id="cancel">Cancel booking</button>' : ''}`;
+      ${live ? `<p class="muted">We hold your turn for ${b.graceMin} minutes after this time. You will get a WhatsApp reminder before your turn.</p><button id="cancel">Cancel booking</button>` : ''}`;
     if (live) $('#cancel').onclick = cancel;
   } catch (e) {
     $('#card').textContent = e.message;

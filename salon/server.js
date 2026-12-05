@@ -145,7 +145,7 @@ function bookingView(b, now = Date.now()) {
   return {
     id: b.id, name: b.name, status: b.status, price: b.price, start: b.start,
     barber: barberById(b.barber_id).name, service: serviceById(b.service_id).name,
-    estStart: idx >= 0 ? est[idx].estStart : null, ahead: idx >= 0 ? idx : null,
+    estStart: idx >= 0 ? est[idx].estStart : null, ahead: idx >= 0 ? idx : null, graceMin: C.GRACE_MIN,
   };
 }
 

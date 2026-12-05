@@ -1,6 +1,7 @@
 // Pure business logic: pricing, queue estimates, slots, no-shows. No I/O, so it is unit-tested in test.js.
 const MIN = 60_000;
-const GRACE_MIN = 15; // Atif waits 15 min past the turn, then the next customer moves up
+// Atif waits 15 min past the turn, then the next customer moves up. GRACE_MINUTES=2 shortens it for demos.
+const GRACE_MIN = Number(process.env.GRACE_MINUTES) || 15;
 const TZ_OFFSET_MIN = 300; // shortcut: Pakistan has no DST so fixed +05:00; switch to Intl if you open a branch abroad
 
 const config = {

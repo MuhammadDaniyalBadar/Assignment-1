@@ -18,6 +18,7 @@ Requires Node 22.13+. There are no npm dependencies; it uses Node's built-in HTT
 | `WA_TOKEN`, `WA_PHONE_ID` | WhatsApp Cloud API credentials. Without them, messages are printed to the console. |
 | `BASE_URL` | Public URL used in WhatsApp links |
 | `REMINDER_MINUTES` | How long before the turn the reminder is sent (default 30) |
+| `GRACE_MINUTES` | How long a late customer's turn is held before auto no-show (default 15). Set `2` only for a demo, then delete it |
 | `REBOOK_DAYS` | Days after a visit to send the "time for a trim?" message (default 21) |
 | `DB_FILE`, `PORT` | Storage file and port |
 
