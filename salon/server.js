@@ -95,7 +95,7 @@ function nudgeRebook(now) {
     const barber = barberById(b.barber_id);
     let slot;
     for (let i = 0; i < 7 && !slot; i++) slot = firstSlot(b.barber_id, b.service_id, C.dateOf(now + i * DAY), now);
-    whatsapp(b.phone, `Assalam o Alaikum ${b.name}! It's been ${REBOOK_DAYS} days since your ${serviceById(b.service_id).name} with ${barber.name}. Time for a fresh look?` +
+    whatsapp(b.phone, `Assalam o Alaikum ${b.name}! It's been ${REBOOK_DAYS >= 7 ? `${Math.round(REBOOK_DAYS / 7)} weeks` : REBOOK_DAYS >= 1 ? `${REBOOK_DAYS} days` : 'a while'} since your ${serviceById(b.service_id).name} with ${barber.name}. Time for a fresh look?` +
       (slot ? ` ${barber.name} is free ${fmtDay(slot)}, ${fmtTime(slot)}.` : '') +
       `\nBook in one tap: ${BASE_URL}/?barber=${b.barber_id}&service=${b.service_id}`);
   }

@@ -29,7 +29,7 @@
 ## After the demo, before the real trial
 
 - [ ] Dashboard → **Clear all bookings**
-- [ ] Render → Environment → **delete `DEMO_MODE`** (hides the demo buttons) and delete `REBOOK_DAYS` if you set it
+- [ ] Render → Environment → **delete `DEMO_MODE`** (hides the demo buttons) and delete `REBOOK_DAYS` and `GRACE_MINUTES` if you set them
 - [ ] Render → Environment → set a **new `ADMIN_PIN`** that only Atif knows
 - [ ] Real WhatsApp setup: salon number, permanent token, approved templates (ask Claude for the template code change)
 
