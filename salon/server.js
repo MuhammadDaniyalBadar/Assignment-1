@@ -51,10 +51,13 @@ async function whatsapp(phone, text) {
       body: JSON.stringify({ messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: text } }),
     });
     if (!r.ok) console.error('[whatsapp] failed', r.status, await r.text());
+    else console.log(`[whatsapp] sent to +${phone}`);
   } catch (e) {
     console.error('[whatsapp] error', e.message);
   }
 }
+const sendNoShow = (b) =>
+  whatsapp(b.phone, `Assalam o Alaikum ${b.name}, ${barberById(b.barber_id).name} waited ${C.GRACE_MIN} minutes past your turn, so the next customer has been called. You can book again anytime: ${BASE_URL}`);
 const trackLink = (b) => `${BASE_URL}/track.html?id=${b.id}&t=${b.token}`;
 const DAY = 24 * 60 * C.MIN;
 const activeOn = (phone, date) =>
@@ -102,7 +105,7 @@ function tick(now = Date.now()) {
     for (const b of C.noShows(est, now)) {
       db.prepare(`UPDATE bookings SET status='no_show' WHERE id=? AND status='booked'`).run(b.id);
       offerGaps(barber.id, today, now);
-      whatsapp(b.phone, `Assalam o Alaikum ${b.name}, ${barber.name} waited ${C.GRACE_MIN} minutes past your turn, so the next customer has been called. You can book again anytime: ${BASE_URL}`);
+      sendNoShow(b);
     }
     for (const b of timeline(barber.id, today, now)) {
       if (b.status === 'booked' && !b.reminded && b.estStart - now <= REMINDER_MIN * C.MIN) {
@@ -331,8 +334,9 @@ async function handle(req, res) {
     if ((m = p.match(/^\/api\/admin\/bookings\/(\d+)\/(\w+)$/)) && req.method === 'POST' && ADMIN_ACTIONS[m[2]]) {
       const [from, set] = ADMIN_ACTIONS[m[2]];
       const r = db.prepare(`UPDATE bookings SET ${set} WHERE id=:id AND status IN (${from})`).run({ id: Number(m[1]), ...(set.includes(':now') && { now: Date.now() }) });
-      const b = db.prepare('SELECT barber_id, start FROM bookings WHERE id=?').get(Number(m[1]));
+      const b = db.prepare('SELECT * FROM bookings WHERE id=?').get(Number(m[1]));
       if (r.changes) offerGaps(b.barber_id, C.dateOf(b.start)); // cancel, no-show or finishing early can free time
+      if (r.changes && m[2] === 'no_show') sendNoShow(b);
       return r.changes ? send(res, 200, { ok: true }) : send(res, 409, { error: 'Not allowed from the current status' });
     }
     return send(res, 404, { error: 'not found' });
