@@ -41,5 +41,9 @@
 | No WhatsApp, log says `401` / `190` | Token expired: generate a new one (morning step 1) |
 | Log says `131030` | That number isn't in Meta's **To** list |
 | Log says `131047` | That phone hasn't sent "Hi" in the last 24 hours |
+| Log says `133010` "Account not registered" | One-time: Graph API Explorer → POST `<WA_PHONE_ID>/register` with body `{"messaging_product":"whatsapp","pin":"<6 digits>"}` |
+| `131030` right after adding a number | Wait 2–3 minutes for Meta to activate it, then book again |
+| Log says "sent" but nothing on WhatsApp | Wait a minute; check the chat isn't archived. Meta's API Setup → "Check test webhooks" shows the delivery status |
+| "You already have a booking that day" | One booking per phone per day: cancel it on the dashboard, or pick another day |
 | WhatsApp link opens `localhost` | `BASE_URL` not set in Render |
 | Demo buttons missing | `DEMO_MODE=1` not set, or not redeployed |
