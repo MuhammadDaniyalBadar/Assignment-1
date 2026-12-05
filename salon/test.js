@@ -121,3 +121,17 @@ test('rebooking nudge: once, ~3 weeks after a visit, never for old history', () 
   assert.strictEqual(nudges.length, 1);
   assert.ok(nudges[0].includes('Recent') && nudges[0].includes('?barber=2&service=cut'));
 });
+
+test('demo sample day: fills the queue, never messages its fake customers', () => {
+  const { seedDemo, tick, db } = require('./server');
+  const before = db.prepare('SELECT COUNT(*) n FROM bookings').get().n;
+  const now = at(15);
+  assert.strictEqual(seedDemo(now), 12);
+  assert.strictEqual(db.prepare('SELECT COUNT(*) n FROM bookings').get().n, before + 12);
+  assert.strictEqual(db.prepare(`SELECT COUNT(*) n FROM bookings WHERE status='in_chair' AND phone LIKE '9239999999%'`).get().n, 2);
+  const w = captureWhatsapp();
+  tick(now + 6 * 3600_000); // hours later: sample customers get no-showed, but no WhatsApp goes to them
+  w.stop();
+  assert.ok(!w.logs.some((l) => l.includes('+9239999999')));
+  assert.ok(db.prepare(`SELECT COUNT(*) n FROM bookings WHERE status='no_show' AND phone LIKE '9239999999%'`).get().n > 0);
+});

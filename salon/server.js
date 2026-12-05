@@ -41,7 +41,11 @@ function timeline(barberId, date, now = Date.now()) {
 }
 
 // WhatsApp Cloud API. Messages outside a 24h customer window must use an approved template in production.
+const DEMO_MODE = process.env.DEMO_MODE === '1';
+const DEMO_PHONE = '9239999999'; // sample-day customers: never messaged, so no stranger gets WhatsApp
+
 async function whatsapp(phone, text) {
+  if (phone.startsWith(DEMO_PHONE)) return;
   const { WA_TOKEN, WA_PHONE_ID } = process.env;
   if (!WA_TOKEN || !WA_PHONE_ID) return console.log(`[whatsapp:dev] -> +${phone}\n${text}\n`);
   try {
@@ -239,6 +243,27 @@ function claimStandby(s, now = Date.now()) {
   return [201, body];
 }
 
+// Demo tools (only with DEMO_MODE=1): fill today with a realistic queue around "now", or wipe everything.
+function seedDemo(now = Date.now()) {
+  const q = Math.ceil(now / (15 * C.MIN)) * 15 * C.MIN; // next quarter hour
+  const rows = [
+    // barber, service, name, start (min from q), status, started (min ago, for in_chair)
+    [1, 'cut_shave', 'Kamran', -30, 'in_chair', 10], [1, 'cut', 'Saad', 15, 'arrived'], [1, 'shave', 'Hamza', 45, 'booked'],
+    [1, 'cut', 'Fahad', 75, 'booked'], [1, 'beard', 'Shoaib', 105, 'booked'],
+    [2, 'cut', 'Imran', -15, 'in_chair', 15], [2, 'beard', 'Omer', 30, 'booked'], [3, 'kids', 'Hassan', 60, 'booked'],
+    [1, 'cut_shave', 'Zain', -180, 'done'], [1, 'cut', 'Ahmed', -120, 'done'], [2, 'cut', 'Danish', -150, 'done'], [3, 'cut', 'Waqas', -90, 'done'],
+  ];
+  const ins = db.prepare(`INSERT INTO bookings (token,barber_id,service_id,name,phone,start,minutes,price,status,started_at,finished_at,reminded,created_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?)`);
+  rows.forEach(([bid, sid, name, off, status, ago], i) => {
+    const service = serviceById(sid), start = q + off * C.MIN;
+    const started = status === 'in_chair' ? now - ago * C.MIN : status === 'done' ? start : null;
+    ins.run(crypto.randomBytes(12).toString('hex'), bid, sid, name, DEMO_PHONE + String(i).padStart(2, '0'), start, service.minutes,
+      C.price(service, barberById(bid)), status, started, status === 'done' ? start + service.minutes * C.MIN : null, now - 3600_000);
+  });
+  return rows.length;
+}
+
 const ADMIN_ACTIONS = {
   arrive: [`'booked'`, `status='arrived'`],
   start: [`'booked','arrived'`, `status='in_chair', started_at=:now`],
@@ -272,7 +297,7 @@ async function handle(req, res) {
 
   if (p === '/api/menu') {
     return send(res, 200, {
-      salonName: C.config.salonName, open: C.config.open, close: C.config.close, graceMin: C.GRACE_MIN, today: C.dateOf(Date.now()),
+      salonName: C.config.salonName, demo: DEMO_MODE, open: C.config.open, close: C.config.close, graceMin: C.GRACE_MIN, today: C.dateOf(Date.now()),
       barbers: C.config.barbers.map(({ id, name, level }) => ({ id, name, level })),
       services: C.config.services.map((s) => ({ ...s, prices: Object.fromEntries(C.config.barbers.map((b) => [b.id, C.price(s, b)])) })),
     });
@@ -323,6 +348,12 @@ async function handle(req, res) {
   }
   if (p.startsWith('/api/admin/')) {
     if (!pinOk(req.headers['x-pin'])) return send(res, 401, { error: 'Wrong PIN' });
+    if ((m = p.match(/^\/api\/admin\/demo\/(seed|clear)$/)) && req.method === 'POST') {
+      if (!DEMO_MODE) return send(res, 403, { error: 'Demo tools are off (set DEMO_MODE=1 to use them).' });
+      if (m[1] === 'seed') return send(res, 200, { added: seedDemo() });
+      db.exec('DELETE FROM bookings; DELETE FROM standby;');
+      return send(res, 200, { ok: true });
+    }
     if (p === '/api/admin/day') {
       return send(res, 200, C.config.barbers.map((barber) => {
         const from = C.dayStart(date);
@@ -356,4 +387,4 @@ if (require.main === module) {
   tick();
 }
 
-module.exports = { tick, createBooking, joinStandby, claimStandby, db };
+module.exports = { tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };
