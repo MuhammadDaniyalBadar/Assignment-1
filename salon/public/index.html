@@ -4,41 +4,83 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Book a Barber</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  /* customer page only: roomy, phone-first */
+  body { line-height: 1.6; }
+  header { padding: 32px 20px 24px; }
+  #hours { margin: 8px 0 0; }
+  .cta { display: flex; gap: 10px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  .cta a { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 99px; border: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 600; font-size: .95rem; }
+  .cta a.hot { background: var(--brand); border-color: var(--brand); color: #fff; }
+  main { max-width: 640px; padding: 0 20px 72px; }
+  h2 { margin: 40px 0 4px; font-size: 1.3rem; }
+  .sub { color: var(--muted); font-size: .9rem; margin: 0 0 16px; }
+  #board { display: grid; gap: 12px; }
+  .barber { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 18px; }
+  .barber .name { font: 600 1.15rem Oswald, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+  .barber .level { color: var(--muted); font-size: .85rem; }
+  .pill { display: inline-block; margin-top: 10px; padding: 4px 12px; border-radius: 99px; font-size: .85rem; font-weight: 600; }
+  .pill.free { background: rgba(74,222,128,.12); color: var(--green); }
+  .pill.busy { background: rgba(255,90,100,.12); color: var(--gold); }
+  .barber .info { grid-column: 1 / -1; color: var(--muted); font-size: .9rem; margin-top: 6px; }
+  .barber button { grid-row: 1 / 3; grid-column: 2; padding: 10px 18px; border-color: var(--brand); color: #fff; background: var(--brand); font-weight: 600; border-radius: 99px; }
+  #form { padding: 20px; }
+  #form label { margin: 18px 0 6px; color: var(--text); font-weight: 600; font-size: .95rem; }
+  #form label:first-child { margin-top: 0; }
+  #form input, #form select { padding: 14px; font-size: 1rem; border-radius: 10px; }
+  #price { display: block; font-weight: 500; font-size: .9rem; }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+  .slots button { padding: 12px 4px; border-color: var(--line); border-radius: 10px; }
+  .slots .muted { grid-column: 1 / -1; }
+  button.primary { padding: 16px; font-size: 1rem; border-radius: 12px; margin-top: 24px; }
+  button.link { color: var(--muted); font-size: .9rem; text-align: center; }
+  .alt { line-height: 1.6; }
+  #menu { padding: 4px 18px; }
+  #menu details { padding: 0; }
+  #menu summary { padding: 16px 0; font-size: 1.05rem; list-style: none; display: flex; justify-content: space-between; }
+  #menu summary::-webkit-details-marker { display: none; }
+  #menu summary::after { content: '+'; color: var(--gold); font-size: 1.3rem; line-height: 1; }
+  #menu details[open] summary::after { content: '–'; }
+  .item { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .item:last-child { margin-bottom: 8px; }
+  .item small { display: block; color: var(--muted); font-size: .8rem; }
+  .item b { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+  footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 20px 40px; }
+</style>
 </head>
 <body>
 <header>
   <h1 id="salon">Salon</h1>
   <p class="muted" id="hours"></p>
-  <p id="mine"></p>
+  <div class="cta" id="cta"></div>
 </header>
 <main>
-  <h2>Live right now</h2>
-  <p class="muted">Updates every 15 seconds.</p>
-  <div class="grid" id="board" aria-live="polite"></div>
-
-  <h2>Menu</h2>
-  <div class="card" id="menu"></div>
+  <h2>Who's free now</h2>
+  <p class="sub">Live, updates by itself.</p>
+  <div id="board" aria-live="polite"></div>
 
   <h2>Book your turn</h2>
+  <p class="sub">Takes 30 seconds. No payment now.</p>
   <form class="card" id="form">
-    <div class="grid">
-      <div><label for="barber">Barber</label><select id="barber"></select></div>
-      <div><label for="service">Service</label><select id="service"></select></div>
-      <div><label for="date">Day</label><select id="date"></select></div>
-    </div>
-    <label>Time <span id="price" class="gold"></span></label>
+    <label for="barber">Barber</label><select id="barber"></select>
+    <label for="service">Service <span id="price" class="gold"></span></label><select id="service"></select>
+    <label for="date">Day</label><select id="date"></select>
+    <label>Pick a time</label>
     <div class="slots" id="slots"></div>
     <div class="card alt" id="alt" hidden aria-live="polite"></div>
-    <div class="grid">
-      <div><label for="name">Your name</label><input id="name" autocomplete="name" required maxlength="40"></div>
-      <div><label for="phone">WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="0300 1234567" required></div>
-    </div>
+    <label for="name">Your name</label><input id="name" autocomplete="name" required maxlength="40">
+    <label for="phone">WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="0300 1234567" required>
     <button class="primary" id="submit" disabled>Choose a time</button>
-    <button type="button" class="link" id="standby">None of these times work? Get a WhatsApp alert if an earlier slot opens</button>
+    <button type="button" class="link" id="standby">No time suits you? Get an alert if an earlier slot opens</button>
     <p class="error" id="err" role="alert"></p>
     <p class="gold" id="ok" role="status"></p>
   </form>
+
+  <h2>Rate list</h2>
+  <p class="sub">Tap a section to open it.</p>
+  <div class="card" id="menu"></div>
 </main>
+<footer id="foot"></footer>
 <script src="app.js"></script>
 <script>
 let menu, picked = null;
@@ -46,24 +88,29 @@ let menu, picked = null;
 function renderBoard(status) {
   $('#board').innerHTML = status.map((s) => {
     const b = menu.barbers.find((x) => x.id === s.id);
-    const q = s.queue.slice(0, 5).map((x) => `<li><span>${esc(x.who)} ${badge(x.status)}</span><span>${time(x.at)}</span></li>`).join('');
-    return `<div class="card ${b.id === 1 ? 'owner' : ''}">
-      <div class="row" style="justify-content:space-between"><strong>${esc(b.name)}</strong><span class="muted">${esc(b.level)}</span></div>
-      <div class="stat"><span>In chair</span><b>${s.inChairMin == null ? 'Nobody' : mins(s.inChairMin) + ' left'}</b></div>
-      <div class="stat"><span>Waiting (next hour)</span><b>${s.waiting}</b></div>
-      <div class="stat"><span>Booked today</span><b>${s.bookedToday}</b></div>
-      <div class="stat"><span>Free in</span><b>${s.freeIn == null ? '–' : mins(s.freeIn)}</b></div>
-      <div class="stat"><span>Next free slot</span><b>${s.nextSlot ? time(s.nextSlot) : 'Full today'}</b></div>
-      ${q ? `<ul class="queue">${q}</ul>` : ''}
+    const pill = !s.freeIn || s.freeIn <= 0 ? '<span class="pill free">Free now</span>'
+      : `<span class="pill busy">Busy · free in ${mins(s.freeIn)}</span>`;
+    const info = [s.waiting ? `${s.waiting} waiting` : 'No one waiting', s.nextSlot ? `next slot ${time(s.nextSlot)}` : 'fully booked today'].join(' · ');
+    return `<div class="card barber ${b.id === 1 ? 'owner' : ''}">
+      <div><div class="name">${esc(b.name)}</div><div class="level">${esc(b.level)}</div>${pill}</div>
+      <button type="button" data-pick="${b.id}">Book</button>
+      <div class="info">${info}</div>
     </div>`;
   }).join('');
 }
+
+$('#board').onclick = (e) => {
+  if (!e.target.dataset.pick) return;
+  $('#barber').value = e.target.dataset.pick;
+  loadSlots();
+  $('#form').scrollIntoView({ behavior: 'smooth' });
+};
 
 async function loadSlots() {
   picked = null;
   updateSubmit();
   const svc = menu.services.find((s) => s.id === $('#service').value);
-  $('#price').textContent = `· Rs ${svc.prices[$('#barber').value]}${svc.max ? `–${svc.max}` : ''} · ${svc.minutes} min`;
+  $('#price').textContent = `Rs ${svc.prices[$('#barber').value]}${svc.max ? `–${svc.max}` : ''} · about ${svc.minutes} min`;
   const { slots, alt } = await api(`/api/slots?barber=${$('#barber').value}&service=${svc.id}&date=${$('#date').value}`);
   const chosen = menu.barbers.find((b) => b.id === Number($('#barber').value));
   $('#alt').hidden = !alt;
@@ -125,12 +172,16 @@ $('#form').onsubmit = async (e) => {
   document.title = menu.salonName;
   $('#salon').innerHTML = esc(menu.salonName).replace(/^(\S+)/, '<span>$1</span>');
   const hhmm = (m) => time(new Date(`2026-01-01T${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00+05:00`));
-  $('#hours').innerHTML = `Open daily ${hhmm(menu.open)} – ${hhmm(menu.close)} · we hold your turn ${menu.graceMin} min<br>` +
-    `Call / WhatsApp <a class="gold" href="tel:${esc(menu.phone.replace(/\D/g, ''))}">${esc(menu.phone)}</a> · ${esc(menu.landline)}`;
+  $('#hours').textContent = `Open daily ${hhmm(menu.open)} – ${hhmm(menu.close)}`;
+  const tel = esc(menu.phone.replace(/\D/g, ''));
+  $('#cta').innerHTML = `<a class="hot" href="tel:${tel}">Call ${esc(menu.phone)}</a>`;
+  $('#foot').innerHTML = `We hold your turn for ${menu.graceMin} minutes after your time.<br>Landline ${esc(menu.landline)}`;
   const cats = [...new Set(menu.services.map((s) => s.cat))];
-  const rs = (s) => s.atif ? `Rs ${s.atif} by Atif<br>Rs ${s.price} by others` : `Rs ${s.price.toLocaleString('en-PK')}${s.max ? `–${s.max.toLocaleString('en-PK')}` : ''}`;
-  $('#menu').innerHTML = cats.map((c, i) => `<details${i < 3 ? ' open' : ''}><summary><strong>${esc(c)}</strong></summary><table>${
-    menu.services.filter((s) => s.cat === c).map((s) => `<tr><td>${esc(s.name)}</td><td class="num">${rs(s)}</td></tr>`).join('')}</table></details>`).join('');
+  const n = (x) => x.toLocaleString('en-PK');
+  const row = (s) => `<div class="item"><span>${esc(s.name)}${s.atif ? `<small>With Atif: Rs ${n(s.atif)}</small>` : ''}</span>
+    <b>Rs ${n(s.price)}${s.max ? `–${n(s.max)}` : ''}</b></div>`;
+  $('#menu').innerHTML = cats.map((c, i) => `<details${i === 0 ? ' open' : ''}><summary><strong>${esc(c)}</strong></summary>${
+    menu.services.filter((s) => s.cat === c).map(row).join('')}</details>`).join('');
   $('#barber').innerHTML = menu.barbers.map((b) => `<option value="${b.id}">${esc(b.name)} – ${esc(b.level)}</option>`).join('');
   $('#service').innerHTML = cats.map((c) => {
     const opts = menu.services.filter((s) => s.cat === c && s.book !== false);
@@ -147,7 +198,7 @@ $('#form').onsubmit = async (e) => {
   if (pre.has('barber')) $('#form').scrollIntoView();
   try {
     const mine = JSON.parse(localStorage.getItem('booking'));
-    if (mine) $('#mine').innerHTML = `<a class="gold" href="track.html?id=${Number(mine.id)}&t=${encodeURIComponent(mine.token)}">View my booking →</a>`;
+    if (mine) $('#cta').insertAdjacentHTML('afterbegin', `<a href="track.html?id=${Number(mine.id)}&t=${encodeURIComponent(mine.token)}">My booking →</a>`);
   } catch {}
   const refresh = async () => renderBoard(await api('/api/status'));
   refresh();
