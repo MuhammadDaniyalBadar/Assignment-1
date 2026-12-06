@@ -186,6 +186,7 @@ $('#form').onsubmit = async (e) => {
 (async () => {
   menu = await api('/api/menu');
   document.title = menu.salonName;
+  $('#standby').hidden = !menu.whatsapp; // standby alerts only arrive by WhatsApp
   const hhmm = (m) => time(new Date(`2026-01-01T${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00+05:00`));
   $('#hours').textContent = `Open daily ${hhmm(menu.open)} – ${hhmm(menu.close)}`;
   const tel = esc(menu.phone.replace(/\D/g, ''));

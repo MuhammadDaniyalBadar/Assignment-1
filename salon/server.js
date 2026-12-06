@@ -329,7 +329,7 @@ async function handle(req, res) {
 
   if (p === '/api/menu') {
     return send(res, 200, {
-      salonName: C.config.salonName, phone: C.config.phone, landline: C.config.landline, demo: DEMO_MODE, open: C.config.open, close: C.config.close, graceMin: C.GRACE_MIN, today: C.dateOf(Date.now()),
+      salonName: C.config.salonName, whatsapp: Boolean(process.env.WA_TOKEN && process.env.WA_PHONE_ID), phone: C.config.phone, landline: C.config.landline, demo: DEMO_MODE, open: C.config.open, close: C.config.close, graceMin: C.GRACE_MIN, today: C.dateOf(Date.now()),
       barbers: C.config.barbers.map(({ id, name, level }) => ({ id, name, level })),
       services: C.config.services.map((s) => ({ ...s, prices: Object.fromEntries(C.config.barbers.map((b) => [b.id, C.price(s, b)])) })),
     });
