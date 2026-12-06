@@ -33,6 +33,13 @@
   details.past .item { opacity: .75; }
   .empty { color: var(--muted); font-size: .9rem; padding: 8px 0; }
   #login { max-width: 360px; margin: 24px auto; }
+  #alerts { background: #1d0b0e; border: 2px solid var(--brand); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; animation: pulse 1.2s ease-in-out 3; }
+  #alerts h3 { margin: 0 0 8px; font: 600 1.2rem Oswald, sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--gold); }
+  #alerts li { padding: 6px 0; border-top: 1px solid var(--line); } #alerts li:first-child { border: 0; }
+  #alerts ul { list-style: none; margin: 0 0 10px; padding: 0; }
+  #alerts button { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; padding: 10px 22px; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(200,16,46,.35); } }
+  #bell.off { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -53,8 +60,9 @@
         <button type="button" id="next" aria-label="Next day">›</button>
         <button type="button" id="today">Today</button>
       </div>
-      <button type="button" id="lock" class="quiet">Lock</button>
+      <div class="row"><button type="button" id="bell" class="off">🔕 Turn on booking sound</button><button type="button" id="lock" class="quiet">Lock</button></div>
     </div>
+    <div id="alerts" hidden role="alert"></div>
     <div class="stats" id="stats"></div>
     <p class="error" id="err" role="alert"></p>
     <div class="grid" id="day"></div>
@@ -130,6 +138,7 @@ async function load() {
     $('#err').textContent = '';
     show(true);
     render(day);
+    if (since === null) checkNew();
   } catch (e) {
     if (/pin|unauthor/i.test(e.message)) { pin = ''; show(false); $('#loginErr').textContent = 'Wrong PIN'; }
     else $('#err').textContent = e.message;
@@ -164,6 +173,60 @@ $('#demo').onclick = async (e) => {
   try { await api(`/api/admin/demo/${what}`, { method: 'POST', headers: { 'x-pin': pin } }); } catch (err) { $('#err').textContent = err.message; }
   load();
 };
+
+// ---- New-booking alert: chime + banner + desktop notification, repeating until someone taps "Got it".
+// Browsers only allow sound after a click on the page, hence the "Turn on booking sound" button.
+let since = null, unseen = [], ctx = null, again = null, soundWanted = true;
+try { soundWanted = localStorage.getItem('sound') !== 'off'; } catch {}
+const bellLabel = () => {
+  const on = soundWanted && ctx && ctx.state === 'running';
+  $('#bell').textContent = on ? '🔔 Booking sound on' : '🔕 Turn on booking sound';
+  $('#bell').classList.toggle('off', !on);
+};
+function unlock() {
+  if (!soundWanted) return;
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume().then(bellLabel);
+}
+function chime() {
+  if (!ctx || ctx.state !== 'running' || !soundWanted) return;
+  [[880, 0], [660, .35], [880, 1], [660, 1.35]].forEach(([f, t]) => { // ding-dong, twice
+    const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + t;
+    o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.6, at + .02); g.gain.exponentialRampToValueAtTime(.0001, at + .32);
+    o.start(at); o.stop(at + .35);
+  });
+}
+const when = (ms) => `${new Date(ms).toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' })}, ${time(ms)}`;
+function renderAlerts() {
+  $('#alerts').hidden = !unseen.length;
+  document.title = unseen.length ? `(${unseen.length}) New booking!` : 'Salon Dashboard';
+  $('#alerts').innerHTML = `<h3>🔔 ${unseen.length === 1 ? 'New booking' : unseen.length + ' new bookings'}</h3><ul>${unseen.map((x) =>
+    `<li><b>${esc(x.barber)}</b>: ${esc(x.name)} · ${esc(x.service)} · <b>${when(x.start)}</b> · ${rs(x.price)}</li>`).join('')}</ul>
+    <button type="button" id="seen">Got it</button>`;
+}
+async function checkNew() {
+  if (!pin) return;
+  try {
+    const r = await api(`/api/admin/new?since=${since ?? ''}`, { headers: { 'x-pin': pin } });
+    if (since === null) return (since = r.now); // first check: only bookings made from now on
+    if (!r.items.length) return;
+    since = r.items.at(-1).created_at;
+    unseen.push(...r.items);
+    renderAlerts(); chime(); load();
+    try { if (Notification.permission === 'granted') r.items.forEach((x) => new Notification(`New booking for ${x.barber}`, { body: `${x.name} · ${x.service} · ${when(x.start)}` })); } catch {}
+    clearInterval(again); again = setInterval(chime, 30000);
+  } catch {}
+}
+$('#alerts').onclick = (e) => { if (e.target.id === 'seen') { unseen = []; clearInterval(again); renderAlerts(); } };
+$('#bell').onclick = () => {
+  soundWanted = $('#bell').classList.contains('off'); // button shows "off" -> turn on, else turn off
+  try { localStorage.setItem('sound', soundWanted ? 'on' : 'off'); } catch {}
+  if (soundWanted) { unlock(); setTimeout(chime, 150); try { Notification.requestPermission(); } catch {} }
+  bellLabel();
+};
+document.addEventListener('pointerdown', (e) => e.target.id !== 'bell' && unlock()); // any click on the page re-enables sound after a reload
+setInterval(checkNew, 10000);
 
 api('/api/menu').then((m) => {
   services = Object.fromEntries(m.services.map((s) => [s.id, s.name]));

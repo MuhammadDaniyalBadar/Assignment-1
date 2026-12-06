@@ -392,6 +392,12 @@ async function handle(req, res) {
       db.exec('DELETE FROM bookings; DELETE FROM standby;');
       return send(res, 200, { ok: true });
     }
+    if (p === '/api/admin/new') { // bookings made since the dashboard last checked, any day, for the new-booking alert
+      const since = Number(q.since) || Date.now();
+      const rows = db.prepare('SELECT * FROM bookings WHERE created_at>? ORDER BY created_at LIMIT 50').all(since);
+      return send(res, 200, { now: Date.now(), items: rows.map((b) => ({ id: b.id, name: b.name, start: b.start, price: b.price, created_at: b.created_at,
+        barber: barberById(b.barber_id).name, service: serviceOf(b.service_id).name })) });
+    }
     if (p === '/api/admin/day') {
       return send(res, 200, C.config.barbers.map((barber) => {
         const from = C.dayStart(date);

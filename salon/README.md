@@ -33,6 +33,7 @@ Customer site (index.html) ──► /api/status  live board: in chair, waiting,
 Track page (track.html)    ──► position in queue, estimated time, cancel
 My bookings (mine.html)    ──► /api/lookup  number + booked name → upcoming bookings, view-only, 10 tries / 10 min
 Dashboard (admin.html)     ──► Arrived / Start / Done / No-show / Cancel, daily earnings
+                           ──► /api/admin/new every 10 s: new booking → chime (repeats every 30 s) + banner + desktop notification until "Got it"
 Phone calendar             ──► /api/calendar/:barber.ics?pin=…  (subscribe in Google/Apple Calendar)
 Ticker (every 30s)         ──► reminder before the turn; auto no-show 15 min after the turn
 ```
