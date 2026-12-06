@@ -29,6 +29,9 @@ if (!db.prepare('PRAGMA table_info(bookings)').all().some((c) => c.name === 'nud
 const ACTIVE = `status IN ('booked','arrived','in_chair')`;
 const barberById = (id) => C.config.barbers.find((b) => b.id === Number(id));
 const serviceById = (id) => C.config.services.find((s) => s.id === id);
+// bookings made before a menu change keep working (name shown as-is); bookable() is what customers may pick now
+const serviceOf = (id) => serviceById(id) || { id, name: id, minutes: 30, price: 0 };
+const bookable = (id) => { const s = serviceById(id); return s && s.book !== false ? s : undefined; };
 const fmtTime = (ms) => new Date(ms).toLocaleTimeString('en-PK', { timeZone: 'Asia/Karachi', hour: 'numeric', minute: '2-digit' });
 const fmtDay = (ms) => new Date(ms).toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -75,7 +78,7 @@ const DAY = 24 * 60 * C.MIN;
 const activeOn = (phone, date) =>
   db.prepare(`SELECT * FROM bookings WHERE phone=? AND start>=? AND start<? AND ${ACTIVE}`).get(phone, C.dayStart(date), C.dayStart(date) + DAY);
 const firstSlot = (barberId, serviceId, date, now = Date.now()) =>
-  C.slots(timeline(barberId, date, now), date, serviceById(serviceId).minutes, now)[0];
+  C.slots(timeline(barberId, date, now), date, serviceOf(serviceId).minutes, now)[0];
 
 // A booking was freed (cancel, no-show, finished early): offer the new earliest slot to that barber's standby list.
 // "best" = the earliest time each person already had, so they only hear about slots that are actually earlier.
@@ -104,10 +107,10 @@ function nudgeRebook(now) {
     const barber = barberById(b.barber_id);
     let slot;
     for (let i = 0; i < 7 && !slot; i++) slot = firstSlot(b.barber_id, b.service_id, C.dateOf(now + i * DAY), now);
-    whatsapp(b.phone, `Assalam o Alaikum ${b.name}! It's been ${REBOOK_DAYS >= 7 ? `${Math.round(REBOOK_DAYS / 7)} weeks` : REBOOK_DAYS >= 1 ? `${REBOOK_DAYS} days` : 'a while'} since your ${serviceById(b.service_id).name} with ${barber.name}. Time for a fresh look?` +
+    whatsapp(b.phone, `Assalam o Alaikum ${b.name}! It's been ${REBOOK_DAYS >= 7 ? `${Math.round(REBOOK_DAYS / 7)} weeks` : REBOOK_DAYS >= 1 ? `${REBOOK_DAYS} days` : 'a while'} since your ${serviceOf(b.service_id).name} with ${barber.name}. Time for a fresh look?` +
       (slot ? ` ${barber.name} is free ${fmtDay(slot)}, ${fmtTime(slot)}.` : '') +
       `\nBook in one tap: ${BASE_URL}/?barber=${b.barber_id}&service=${b.service_id}`,
-      ['come_back', [b.name, serviceById(b.service_id).name, barber.name, `${BASE_URL}/?barber=${b.barber_id}&service=${b.service_id}`]]);
+      ['come_back', [b.name, serviceOf(b.service_id).name, barber.name, `${BASE_URL}/?barber=${b.barber_id}&service=${b.service_id}`]]);
   }
 }
 
@@ -124,8 +127,8 @@ function tick(now = Date.now()) {
     for (const b of timeline(barber.id, today, now)) {
       if (b.status === 'booked' && !b.reminded && b.estStart - now <= REMINDER_MIN * C.MIN) {
         db.prepare('UPDATE bookings SET reminded=1 WHERE id=?').run(b.id);
-        whatsapp(b.phone, `Reminder: your ${serviceById(b.service_id).name} with ${barber.name} is at about ${fmtTime(b.estStart)}. Please arrive on time; we hold your turn for ${C.GRACE_MIN} minutes.\nLive status: ${trackLink(b)}`,
-          ['turn_reminder', [serviceById(b.service_id).name, barber.name, fmtTime(b.estStart), trackLink(b)]]);
+        whatsapp(b.phone, `Reminder: your ${serviceOf(b.service_id).name} with ${barber.name} is at about ${fmtTime(b.estStart)}. Please arrive on time; we hold your turn for ${C.GRACE_MIN} minutes.\nLive status: ${trackLink(b)}`,
+          ['turn_reminder', [serviceOf(b.service_id).name, barber.name, fmtTime(b.estStart), trackLink(b)]]);
       }
     }
   }
@@ -155,7 +158,7 @@ function bookingView(b, now = Date.now()) {
   const idx = est.findIndex((x) => x.id === b.id);
   return {
     id: b.id, name: b.name, status: b.status, price: b.price, start: b.start,
-    barber: barberById(b.barber_id).name, service: serviceById(b.service_id).name,
+    barber: barberById(b.barber_id).name, service: serviceOf(b.service_id).name,
     estStart: idx >= 0 ? est[idx].estStart : null, ahead: idx >= 0 ? idx : null, graceMin: C.GRACE_MIN,
   };
 }
@@ -188,7 +191,7 @@ const findBooking = (id, token) => {
 
 function customer(body) {
   const barber = barberById(body.barberId);
-  const service = serviceById(body.serviceId);
+  const service = bookable(body.serviceId);
   const phone = C.normalizePhone(body.phone);
   const name = String(body.name || '').trim().slice(0, 40);
   if (!barber || !service) return { error: 'Choose a barber and a service.' };
@@ -261,15 +264,15 @@ function seedDemo(now = Date.now()) {
   const q = Math.ceil(now / (15 * C.MIN)) * 15 * C.MIN; // next quarter hour
   const rows = [
     // barber, service, name, start (min from q), status, started (min ago, for in_chair)
-    [1, 'cut_shave', 'Kamran', -30, 'in_chair', 10], [1, 'cut', 'Saad', 15, 'arrived'], [1, 'shave', 'Hamza', 45, 'booked'],
+    [1, 'deal', 'Kamran', -30, 'in_chair', 10], [1, 'cut', 'Saad', 15, 'arrived'], [1, 'facial_white', 'Hamza', 45, 'booked'],
     [1, 'cut', 'Fahad', 75, 'booked'], [1, 'beard', 'Shoaib', 105, 'booked'],
-    [2, 'cut', 'Imran', -15, 'in_chair', 15], [2, 'beard', 'Omer', 30, 'booked'], [3, 'kids', 'Hassan', 60, 'booked'],
-    [1, 'cut_shave', 'Zain', -180, 'done'], [1, 'cut', 'Ahmed', -120, 'done'], [2, 'cut', 'Danish', -150, 'done'], [3, 'cut', 'Waqas', -90, 'done'],
+    [2, 'cut', 'Imran', -15, 'in_chair', 15], [2, 'beard', 'Omer', 30, 'booked'], [3, 'facial', 'Hassan', 60, 'booked'],
+    [1, 'deal', 'Zain', -180, 'done'], [1, 'cut', 'Ahmed', -120, 'done'], [2, 'cut', 'Danish', -150, 'done'], [3, 'cut', 'Waqas', -90, 'done'],
   ];
   const ins = db.prepare(`INSERT INTO bookings (token,barber_id,service_id,name,phone,start,minutes,price,status,started_at,finished_at,reminded,created_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,1,?)`);
   rows.forEach(([bid, sid, name, off, status, ago], i) => {
-    const service = serviceById(sid), start = q + off * C.MIN;
+    const service = serviceOf(sid), start = q + off * C.MIN;
     const started = status === 'in_chair' ? now - ago * C.MIN : status === 'done' ? start : null;
     ins.run(crypto.randomBytes(12).toString('hex'), bid, sid, name, DEMO_PHONE + String(i).padStart(2, '0'), start, service.minutes,
       C.price(service, barberById(bid)), status, started, status === 'done' ? start + service.minutes * C.MIN : null, now - 3600_000);
@@ -293,7 +296,7 @@ function ics(barberId) {
     .all(barberId, Date.now() - 7 * 24 * 60 * C.MIN);
   const events = rows.map((b) =>
     ['BEGIN:VEVENT', `UID:booking-${b.id}@salon`, `DTSTAMP:${stamp(b.created_at)}`, `DTSTART:${stamp(b.start)}`,
-      `DTEND:${stamp(b.start + b.minutes * C.MIN)}`, `SUMMARY:${esc(serviceById(b.service_id).name + ' - ' + b.name)}`,
+      `DTEND:${stamp(b.start + b.minutes * C.MIN)}`, `SUMMARY:${esc(serviceOf(b.service_id).name + ' - ' + b.name)}`,
       `DESCRIPTION:${esc(`+${b.phone} · Rs ${b.price} · ${b.status}`)}`, 'END:VEVENT'].join('\r\n'));
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Salon//Bookings//EN', `X-WR-CALNAME:${barberById(barberId).name} bookings`, ...events, 'END:VCALENDAR'].join('\r\n');
 }
@@ -310,14 +313,14 @@ async function handle(req, res) {
 
   if (p === '/api/menu') {
     return send(res, 200, {
-      salonName: C.config.salonName, demo: DEMO_MODE, open: C.config.open, close: C.config.close, graceMin: C.GRACE_MIN, today: C.dateOf(Date.now()),
+      salonName: C.config.salonName, phone: C.config.phone, landline: C.config.landline, demo: DEMO_MODE, open: C.config.open, close: C.config.close, graceMin: C.GRACE_MIN, today: C.dateOf(Date.now()),
       barbers: C.config.barbers.map(({ id, name, level }) => ({ id, name, level })),
       services: C.config.services.map((s) => ({ ...s, prices: Object.fromEntries(C.config.barbers.map((b) => [b.id, C.price(s, b)])) })),
     });
   }
   if (p === '/api/status') return send(res, 200, publicStatus(date));
   if (p === '/api/slots') {
-    const barber = barberById(q.barber), service = serviceById(q.service);
+    const barber = barberById(q.barber), service = bookable(q.service);
     if (!barber || !service) return send(res, 400, { error: 'bad barber or service' });
     const firsts = Object.fromEntries(C.config.barbers.map((b) => [b.id, firstSlot(b.id, service.id, date)]));
     const alt = C.alternative(firsts, barber.id);
@@ -341,7 +344,7 @@ async function handle(req, res) {
       const [code, body] = claimStandby(s);
       return send(res, code, body);
     }
-    return send(res, 200, { name: s.name, status: s.status, barber: barberById(s.barber_id).name, service: serviceById(s.service_id).name,
+    return send(res, 200, { name: s.name, status: s.status, barber: barberById(s.barber_id).name, service: serviceOf(s.service_id).name,
       slot: s.status === 'waiting' ? firstSlot(s.barber_id, s.service_id, s.date) ?? null : null });
   }
   if ((m = p.match(/^\/api\/bookings\/(\d+)$/))) {

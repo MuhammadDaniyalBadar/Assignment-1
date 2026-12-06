@@ -12,11 +12,12 @@ test('dates are in Pakistan time', () => {
   assert.strictEqual(C.dateOf(at(23, 59)), day);
 });
 
-test('Atif charges more than juniors', () => {
-  const cut = C.config.services[0];
+test("prices follow Atif's rate list: he charges more for cut and beard only", () => {
+  const svc = (id) => C.config.services.find((s) => s.id === id);
   const [atif, , usman] = C.config.barbers;
-  assert.ok(C.price(cut, atif) > C.price(cut, usman));
-  assert.strictEqual(C.price(cut, usman), 800);
+  assert.deepStrictEqual([C.price(svc('cut'), atif), C.price(svc('cut'), usman)], [500, 400]);
+  assert.deepStrictEqual([C.price(svc('beard'), atif), C.price(svc('beard'), usman)], [300, 250]);
+  assert.strictEqual(C.price(svc('facial_hydra'), atif), C.price(svc('facial_hydra'), usman));
 });
 
 test('phone normalisation', () => {
@@ -89,7 +90,7 @@ test('standby: freed slot is offered, first tap moves the later booking earlier'
   const { tick, createBooking, joinStandby, claimStandby, db } = require('./server');
   const w = captureWhatsapp();
   const t0 = at(10, 50);
-  createBooking({ barberId: 1, serviceId: 'cut_shave', start: at(11), name: 'Hamza', phone: '03111111111' }, t0); // 11:00-11:45
+  createBooking({ barberId: 1, serviceId: 'facial_white', start: at(11), name: 'Hamza', phone: '03111111111' }, t0); // 11:00-11:45
   const [, sara] = createBooking({ barberId: 1, serviceId: 'cut', start: at(12), name: 'Sara', phone: '03222222222' }, t0);
   assert.strictEqual(joinStandby({ barberId: 1, serviceId: 'cut', date: day, name: 'Sara', phone: '03222222222' }, t0)[0], 201);
   assert.strictEqual(joinStandby({ barberId: 1, serviceId: 'cut', date: day, name: 'Sara', phone: '03222222222' }, t0)[0], 409);
@@ -110,7 +111,7 @@ test('rebooking nudge: once, ~3 weeks after a visit, never for old history', () 
   const { tick, db } = require('./server');
   const now = at(14);
   const ins = db.prepare(`INSERT INTO bookings (token,barber_id,service_id,name,phone,start,minutes,price,status,finished_at,created_at)
-    VALUES ('x',2,'cut',?,?,?,30,950,'done',?,0)`);
+    VALUES ('x',2,'cut',?,?,?,30,400,'done',?,0)`);
   ins.run('Recent', '923333333333', now - 22 * 864e5, now - 22 * 864e5);
   ins.run('Ancient', '923444444444', now - 90 * 864e5, now - 90 * 864e5);
   const w = captureWhatsapp();
@@ -145,4 +146,10 @@ test('production sends approved templates with params in order; dev sends plain 
   delete process.env.WA_TEMPLATES;
   assert.strictEqual(b.template.name, 'booking_confirmed');
   assert.deepStrictEqual(b.template.components[0].parameters.map((p) => p.text), ['Ali Khan', 'Haircut with Atif', 'Thu, 10 Dec, 1:15 pm', '1200', 'https://x/track.html?id=1&t=a']);
+});
+
+test('multi-day wedding packages are on the menu but cannot be booked as a slot', () => {
+  const { createBooking } = require('./server');
+  const [code] = createBooking({ barberId: 1, serviceId: 'pkg_3day', start: at(13), name: 'Ali', phone: '03005556667' }, at(12));
+  assert.strictEqual(code, 400);
 });

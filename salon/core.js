@@ -4,26 +4,77 @@ const MIN = 60_000;
 const GRACE_MIN = Number(process.env.GRACE_MINUTES) || 15;
 const TZ_OFFSET_MIN = 300; // shortcut: Pakistan has no DST so fixed +05:00; switch to Intl if you open a branch abroad
 
+// Atif's Hair Studio rate list (Dec 2026). price = everyone; atif = Atif's own price where it differs;
+// max = top of a price range ("2000/ to 5000/"); book:false = menu only (multi-day wedding packages).
+// minutes are estimates for slot length: shortcut: confirm with Atif and adjust here.
+const S = (cat, id, name, minutes, price, extra = {}) => ({ cat, id, name, minutes, price, ...extra });
 const config = {
-  salonName: 'Atif Salon',
+  salonName: "Atif's Hair Studio",
+  phone: '0312-3625703',
+  landline: '(021) 36405634',
   open: 11 * 60, // 11:00
   close: 23 * 60, // 23:00
   slotStep: 15,
   barbers: [
-    { id: 1, name: 'Atif', level: 'Owner · Master Barber', factor: 1.5 },
-    { id: 2, name: 'Bilal', level: 'Senior Barber', factor: 1.2 },
-    { id: 3, name: 'Usman', level: 'Junior Barber', factor: 1 },
+    { id: 1, name: 'Atif', level: 'Owner · Master Barber', owner: true },
+    { id: 2, name: 'Bilal', level: 'Senior Barber' },
+    { id: 3, name: 'Usman', level: 'Barber' },
   ],
   services: [
-    { id: 'cut', name: 'Haircut', minutes: 30, price: 800 },
-    { id: 'shave', name: 'Shave', minutes: 20, price: 500 },
-    { id: 'cut_shave', name: 'Haircut + Shave', minutes: 45, price: 1200 },
-    { id: 'beard', name: 'Beard Trim & Style', minutes: 15, price: 400 },
-    { id: 'kids', name: 'Kids Haircut', minutes: 20, price: 500 },
+    S('Hair cut', 'cut', 'Hair Cut', 30, 400, { atif: 500 }),
+    S('Deal', 'deal', 'Grooming Deal: cut, beard/shave, face cleanser, mask, head wash, styling', 75, 999),
+    S('Beard', 'beard', 'Beard', 15, 250, { atif: 300 }),
+    S('Beard', 'beard_razor', 'Beard (disposable razor)', 15, 300),
+    S('Beard', 'shave', 'Shaving (disposable razor)', 15, 250),
+    S('Hair styling', 'style_dryer', 'Styling with Dryer', 15, 200),
+    S('Hair styling', 'style_iron', 'Styling with Iron', 20, 400, { max: 800 }),
+    S('Hair treatment', 'protein', 'Protein Treatment', 60, 1500),
+    S('Hair treatment', 'thickness', 'Hair Thickness', 45, 1000),
+    S('Hair treatment', 'straight', 'Hair Straightening', 90, 2000, { max: 5000 }),
+    S('Hair treatment', 'keratin', 'Hair Keratin', 120, 3500, { max: 8000 }),
+    S('Hair treatment', 'rebond', 'Hair Rebonding', 120, 4000, { max: 8000 }),
+    S('Hair treatment', 'xtenso', 'Hair Xtenso', 120, 5000, { max: 10000 }),
+    S('Hair treatment', 'perm', 'Hair Perming', 90, 5000, { max: 8000 }),
+    S('Hair dye', 'dye_direct', 'Dye Direct Lifting', 45, 1000),
+    S('Hair dye', 'dye_process', 'Dye with Process', 60, 2000),
+    S('Hair dye', 'streak_direct', 'Direct Lifting Streaking', 60, 2500),
+    S('Hair dye', 'streak_process', 'Streaking with Process', 90, 5000),
+    S('Hair dye', 'beard_dye', 'Beard Dye', 20, 300, { max: 500 }),
+    S('Hair dye', 'streak_partial', 'Partial Hair Streaking', 60, 1500, { max: 3500 }),
+    S('Skin care', 'face_massage', 'Face Massage', 15, 300),
+    S('Skin care', 'face_polish', 'Face Polish', 20, 500),
+    S('Skin care', 'black_mask', 'Black Mask', 15, 250),
+    S('Skin care', 'facial', 'Normal Facial', 30, 1200),
+    S('Skin care', 'facial_white', 'Whitening Facial', 45, 1500),
+    S('Skin care', 'facial_charcoal', 'Charcoal Facial', 45, 1800),
+    S('Skin care', 'facial_silver', 'Silver Facial', 45, 2500),
+    S('Skin care', 'facial_dermacos', 'Dermacos Facial', 45, 2200),
+    S('Skin care', 'facial_dreame', 'Dreame Pure Facial', 60, 3500),
+    S('Skin care', 'facial_johnson', 'Johnson Facial', 60, 5000),
+    S('Skin care', 'facial_becute', 'Be Cute Facial', 60, 4500),
+    S('Skin care', 'facial_hydra', 'Hydra Facial', 60, 7000),
+    S('Hand & foot care', 'mani_pedi', 'Manicure & Pedicure', 60, 2000),
+    S('Relaxing massage', 'head_massage', 'Head Massage', 15, 300),
+    S('Relaxing massage', 'body_massage', 'Half Body Massage', 30, 500),
+    S('Waxing', 'wax_ear', 'Ear Wax', 10, 300),
+    S('Waxing', 'wax_cheeks', 'Cheeks Wax', 10, 300),
+    S('Waxing', 'wax_nose', 'Nose Wax', 10, 300),
+    S('Waxing', 'wax_forehead', 'Forehead Wax', 10, 400),
+    S('Waxing', 'wax_face', 'Full Face Wax', 20, 800),
+    S('Waxing', 'wax_hand', 'Hand Wax', 30, 1800),
+    S('Threading', 'thread_face', 'Full Face Threading', 15, 500),
+    S('Threading', 'thread_cheeks', 'Cheeks Threading', 10, 250),
+    S('Threading', 'thread_ear', 'Ear Threading', 10, 250),
+    S('Threading', 'thread_brow', 'Eyebrow Threading', 10, 250),
+    S('Packages', 'pkg_gentleman', "Gentleman's Package: hair cutting, styling, beard trim, whitening facial, make up", 120, 3500),
+    S('Packages', 'pkg_engagement', 'Engagement Package: cutting, styling, beard trim, groom facial, manicure & pedicure, make up', 150, 6000),
+    S('Packages', 'pkg_2day', '2 Day Package (Barat, Walima)', 0, 12000, { book: false }),
+    S('Packages', 'pkg_3day', '3 Day Package (Nikah, Barat, Walima)', 0, 15000, { book: false }),
   ],
 };
 
-const price = (service, barber) => Math.round((service.price * barber.factor) / 50) * 50;
+// Atif charges more only where the rate list says so (hair cut, beard); everything else is one price.
+const price = (service, barber) => (barber.owner && service.atif) || service.price;
 
 // "YYYY-MM-DD" in salon time -> epoch ms of that day's midnight
 const dayStart = (date) => {

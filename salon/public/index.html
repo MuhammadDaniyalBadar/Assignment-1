@@ -17,7 +17,7 @@
   <div class="grid" id="board" aria-live="polite"></div>
 
   <h2>Menu</h2>
-  <div class="card scroll"><table id="menu"></table></div>
+  <div class="card" id="menu"></div>
 
   <h2>Book your turn</h2>
   <form class="card" id="form">
@@ -63,7 +63,7 @@ async function loadSlots() {
   picked = null;
   updateSubmit();
   const svc = menu.services.find((s) => s.id === $('#service').value);
-  $('#price').textContent = `· Rs ${svc.prices[$('#barber').value]} · ${svc.minutes} min`;
+  $('#price').textContent = `· Rs ${svc.prices[$('#barber').value]}${svc.max ? `–${svc.max}` : ''} · ${svc.minutes} min`;
   const { slots, alt } = await api(`/api/slots?barber=${$('#barber').value}&service=${svc.id}&date=${$('#date').value}`);
   const chosen = menu.barbers.find((b) => b.id === Number($('#barber').value));
   $('#alt').hidden = !alt;
@@ -125,11 +125,17 @@ $('#form').onsubmit = async (e) => {
   document.title = menu.salonName;
   $('#salon').innerHTML = esc(menu.salonName).replace(/^(\S+)/, '<span>$1</span>');
   const hhmm = (m) => time(new Date(`2026-01-01T${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00+05:00`));
-  $('#hours').textContent = `Open daily ${hhmm(menu.open)} – ${hhmm(menu.close)} · we hold your turn ${menu.graceMin} min`;
-  $('#menu').innerHTML = `<tr><th>Service</th><th class="num">Time</th>${menu.barbers.map((b) => `<th class="num">${esc(b.name)}</th>`).join('')}</tr>` +
-    menu.services.map((s) => `<tr><td>${esc(s.name)}</td><td class="num">${s.minutes}m</td>${menu.barbers.map((b) => `<td class="num">Rs ${s.prices[b.id]}</td>`).join('')}</tr>`).join('');
+  $('#hours').innerHTML = `Open daily ${hhmm(menu.open)} – ${hhmm(menu.close)} · we hold your turn ${menu.graceMin} min<br>` +
+    `Call / WhatsApp <a class="gold" href="tel:${esc(menu.phone.replace(/\D/g, ''))}">${esc(menu.phone)}</a> · ${esc(menu.landline)}`;
+  const cats = [...new Set(menu.services.map((s) => s.cat))];
+  const rs = (s) => s.atif ? `Rs ${s.atif} by Atif<br>Rs ${s.price} by others` : `Rs ${s.price.toLocaleString('en-PK')}${s.max ? `–${s.max.toLocaleString('en-PK')}` : ''}`;
+  $('#menu').innerHTML = cats.map((c, i) => `<details${i < 3 ? ' open' : ''}><summary><strong>${esc(c)}</strong></summary><table>${
+    menu.services.filter((s) => s.cat === c).map((s) => `<tr><td>${esc(s.name)}</td><td class="num">${rs(s)}</td></tr>`).join('')}</table></details>`).join('');
   $('#barber').innerHTML = menu.barbers.map((b) => `<option value="${b.id}">${esc(b.name)} – ${esc(b.level)}</option>`).join('');
-  $('#service').innerHTML = menu.services.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+  $('#service').innerHTML = cats.map((c) => {
+    const opts = menu.services.filter((s) => s.cat === c && s.book !== false);
+    return opts.length ? `<optgroup label="${esc(c)}">${opts.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>` : '';
+  }).join('');
   $('#date').innerHTML = [...Array(7)].map((_, i) => {
     const d = new Date(Date.parse(menu.today + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10);
     return `<option value="${d}">${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayLabel(d)}</option>`;
