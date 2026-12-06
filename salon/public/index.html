@@ -174,7 +174,7 @@ $('#form').onsubmit = async (e) => {
   const hhmm = (m) => time(new Date(`2026-01-01T${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00+05:00`));
   $('#hours').textContent = `Open daily ${hhmm(menu.open)} – ${hhmm(menu.close)}`;
   const tel = esc(menu.phone.replace(/\D/g, ''));
-  $('#cta').innerHTML = `<a class="hot" href="tel:${tel}">Call ${esc(menu.phone)}</a>`;
+  $('#cta').innerHTML = `<a href="mine.html">My bookings</a><a class="hot" href="tel:${tel}">Call ${esc(menu.phone)}</a>`;
   $('#foot').innerHTML = `We hold your turn for ${menu.graceMin} minutes after your time.<br>Landline ${esc(menu.landline)}`;
   const cats = [...new Set(menu.services.map((s) => s.cat))];
   const n = (x) => x.toLocaleString('en-PK');
@@ -196,10 +196,6 @@ $('#form').onsubmit = async (e) => {
   if (menu.barbers.some((b) => b.id === Number(pre.get('barber')))) $('#barber').value = pre.get('barber');
   if (menu.services.some((s) => s.id === pre.get('service'))) $('#service').value = pre.get('service');
   if (pre.has('barber')) $('#form').scrollIntoView();
-  try {
-    const mine = JSON.parse(localStorage.getItem('booking'));
-    if (mine) $('#cta').insertAdjacentHTML('afterbegin', `<a href="track.html?id=${Number(mine.id)}&t=${encodeURIComponent(mine.token)}">My booking →</a>`);
-  } catch {}
   const refresh = async () => renderBoard(await api('/api/status'));
   refresh();
   setInterval(refresh, 15000);

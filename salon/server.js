@@ -303,6 +303,22 @@ function ics(barberId) {
 
 const STATIC = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript' };
 const PUBLIC = path.join(__dirname, 'public');
+// "My bookings": phone + the name used when booking. View-only (no token, so no cancel), and the same
+// answer for a wrong number or a wrong name, so it doesn't reveal who has booked.
+const lookups = new Map(); // ip -> [count, windowStart]
+function lookupBookings(body, ip, now = Date.now()) {
+  const [n, since] = lookups.get(ip) || [0, now];
+  const fresh = now - since > 10 * C.MIN;
+  if (!fresh && n >= 10) return [429, { error: 'Too many tries. Please wait 10 minutes and try again.' }];
+  lookups.set(ip, fresh ? [1, now] : [n + 1, since]);
+  if (lookups.size > 5000) lookups.clear(); // shortcut: crude memory cap, fine for one salon
+  const phone = C.normalizePhone(body.phone);
+  const name = String(body.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!phone || name.length < 2) return [400, { error: 'Enter your WhatsApp number and the name you booked with.' }];
+  const rows = db.prepare(`SELECT * FROM bookings WHERE phone=? AND start>=? AND ${ACTIVE} ORDER BY start`).all(phone, C.dayStart(C.dateOf(now)));
+  const mine = rows.filter((b) => b.name.trim().toLowerCase().replace(/\s+/g, ' ') === name);
+  return [200, mine.map((b) => { const { id, name: _, ...v } = bookingView(b, now); return v; })];
+}
 
 async function handle(req, res) {
   const url = new URL(req.url, 'http://x');
@@ -328,6 +344,12 @@ async function handle(req, res) {
       slots: C.slots(timeline(barber.id, date), date, service.minutes, Date.now()),
       alt: alt && { ...alt, name: barberById(alt.barberId).name, level: barberById(alt.barberId).level, price: C.price(service, barberById(alt.barberId)) },
     });
+  }
+  if (p === '/api/lookup' && req.method === 'POST') {
+    // Render adds the real client address as the last X-Forwarded-For entry; earlier entries can be faked
+    const ip = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress;
+    const [code, body] = lookupBookings(await readJson(req), ip);
+    return send(res, code, body);
   }
   if (p === '/api/bookings' && req.method === 'POST') {
     const [code, body] = createBooking(await readJson(req));
@@ -403,4 +425,4 @@ if (require.main === module) {
   tick();
 }
 
-module.exports = { waBody, tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };
+module.exports = { lookupBookings, waBody, tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };

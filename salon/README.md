@@ -31,6 +31,7 @@ Customer site (index.html) ──► /api/status  live board: in chair, waiting,
            │                ──► /api/slots   free times for barber + service + day
            └─ book ────────► /api/bookings  validates → SQLite → WhatsApp confirmation (+ track link)
 Track page (track.html)    ──► position in queue, estimated time, cancel
+My bookings (mine.html)    ──► /api/lookup  number + booked name → upcoming bookings, view-only, 10 tries / 10 min
 Dashboard (admin.html)     ──► Arrived / Start / Done / No-show / Cancel, daily earnings
 Phone calendar             ──► /api/calendar/:barber.ics?pin=…  (subscribe in Google/Apple Calendar)
 Ticker (every 30s)         ──► reminder before the turn; auto no-show 15 min after the turn

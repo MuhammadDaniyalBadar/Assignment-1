@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Bookings</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="turn.css">
+<style>
+  #find { margin-top: 24px; padding: 20px; }
+  #find label { margin: 16px 0 6px; color: var(--text); font-weight: 600; font-size: .95rem; }
+  #find label:first-child { margin-top: 0; }
+  #find input { padding: 14px; font-size: 1rem; border-radius: 10px; }
+  button.primary { padding: 16px; font-size: 1rem; border-radius: 12px; margin-top: 20px; }
+  .bk { margin-top: 12px; padding: 18px 20px; }
+  .bk .when { font: 600 1.5rem/1.2 Oswald, sans-serif; color: var(--gold); }
+  .bk .what { font-weight: 600; margin-top: 4px; }
+  .bk .more { color: var(--muted); font-size: .9rem; }
+  #last { margin-top: 24px; }
+</style>
+</head>
+<body>
+<header><h1>My <span>bookings</span></h1><a href="/">← Back to salon</a></header>
+<main>
+  <div id="last"></div>
+  <form class="card" id="find">
+    <label for="phone">WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="0300 1234567" required>
+    <label for="name">Name you booked with</label><input id="name" autocomplete="name" required maxlength="40">
+    <button class="primary" id="go">Find my bookings</button>
+  </form>
+  <p class="error" id="err" role="alert"></p>
+  <div id="list" aria-live="polite"></div>
+</main>
+<script src="app.js"></script>
+<script>
+let call = '';
+api('/api/menu').then((m) => (call = `<a href="tel:${esc(m.phone.replace(/\D/g, ''))}" class="gold">${esc(m.phone)}</a>`)).catch(() => {});
+try {
+  const mine = JSON.parse(localStorage.getItem('booking'));
+  if (mine) $('#last').innerHTML = `<a class="primary" style="margin:0" href="track.html?id=${Number(mine.id)}&t=${encodeURIComponent(mine.token)}">Open my last booking</a>`;
+} catch {}
+
+const PILL = { booked: ['', 'Booked'], arrived: ['go', "You've arrived"], in_chair: ['go', 'In the chair'] };
+const day = (ms) => new Date(ms).toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' });
+
+$('#find').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#err').textContent = '';
+  $('#go').disabled = true;
+  try {
+    const list = await api('/api/lookup', { method: 'POST', body: JSON.stringify({ phone: $('#phone').value, name: $('#name').value }) });
+    const today = day(Date.now());
+    $('#list').innerHTML = list.length
+      ? `<h2 style="margin:8px 0 0">Upcoming (${list.length})</h2>` + list.map((b) => `<div class="card bk">
+          <div class="when">${day(b.start) === today ? 'Today' : day(b.start)}, ${time(b.start)}</div>
+          <div class="what">${esc(b.service)} with ${esc(b.barber)}</div>
+          <div class="more">Rs ${b.price.toLocaleString('en-PK')}${b.estStart && b.estStart - b.start > 60000 ? ` · running late, about ${time(b.estStart)}` : ''}</div>
+          <span class="pill ${PILL[b.status][0]}">${PILL[b.status][1]}</span>
+        </div>`).join('') + `<p class="note">To cancel, use the link in your booking message or call ${call || 'the salon'}.</p>`
+      : `<p class="note">No upcoming bookings found. Check the number, and spell the name the way you wrote it when booking.</p>`;
+  } catch (err) { $('#err').textContent = err.message; }
+  $('#go').disabled = false;
+};
+</script>
+</body>
+</html>

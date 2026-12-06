@@ -153,3 +153,22 @@ test('multi-day wedding packages are on the menu but cannot be booked as a slot'
   const [code] = createBooking({ barberId: 1, serviceId: 'pkg_3day', start: at(13), name: 'Ali', phone: '03005556667' }, at(12));
   assert.strictEqual(code, 400);
 });
+
+test('my bookings: needs number + booked name, view-only, throttled', async () => {
+  process.env.DB_FILE = ':memory:';
+  const { createBooking, lookupBookings } = require('./server');
+  const now = at(11);
+  const orig = console.log; console.log = () => {};
+  const [made] = await createBooking({ barberId: 2, serviceId: 'beard', start: at(21, 30), name: 'Zain  Raza', phone: '03117654321' }, now);
+  console.log = orig;
+  assert.strictEqual(made, 201);
+  const [ok, list] = lookupBookings({ phone: '+92 311 7654321', name: ' zain raza ' }, 'ip1', now);
+  assert.strictEqual(ok, 200);
+  assert.strictEqual(list.length, 1);
+  assert.strictEqual(list[0].barber, 'Bilal');
+  assert.ok(!('token' in list[0]) && !('id' in list[0]) && !('phone' in list[0]));
+  assert.deepStrictEqual(lookupBookings({ phone: '03117654321', name: 'Ali' }, 'ip1', now)[1], []); // wrong name looks like no bookings
+  for (let i = 0; i < 8; i++) lookupBookings({ phone: '03117654321', name: 'x' + i }, 'ip1', now);
+  assert.strictEqual(lookupBookings({ phone: '03117654321', name: 'zain raza' }, 'ip1', now)[0], 429);
+  assert.strictEqual(lookupBookings({ phone: '03117654321', name: 'zain raza' }, 'ip1', now + 11 * M)[0], 200);
+});
