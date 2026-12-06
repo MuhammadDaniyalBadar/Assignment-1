@@ -34,6 +34,7 @@ Track page (track.html)    ──► position in queue, estimated time, cancel
 My bookings (mine.html)    ──► /api/lookup  number + booked name → upcoming bookings, view-only, 10 tries / 10 min
 Dashboard (admin.html)     ──► Arrived / Start / Done / No-show / Cancel, daily earnings
                            ──► /api/admin/new every 10 s: new booking → chime (repeats every 30 s) + banner + desktop notification until "Got it"
+                           ──► 📱 button: Web Push (push.js, sw.js) → "New booking for <barber>" on the owner's phone even when locked
 Phone calendar             ──► /api/calendar/:barber.ics?pin=…  (subscribe in Google/Apple Calendar)
 Ticker (every 30s)         ──► reminder before the turn; auto no-show 15 min after the turn
 ```

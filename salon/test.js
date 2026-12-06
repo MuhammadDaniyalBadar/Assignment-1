@@ -172,3 +172,56 @@ test('my bookings: needs number + booked name, view-only, throttled', async () =
   assert.strictEqual(lookupBookings({ phone: '03117654321', name: 'zain raza' }, 'ip1', now)[0], 429);
   assert.strictEqual(lookupBookings({ phone: '03117654321', name: 'zain raza' }, 'ip1', now + 11 * M)[0], 200);
 });
+
+test('phone alerts: new booking is pushed encrypted + signed; dead phones are removed', async () => {
+  process.env.DB_FILE = ':memory:';
+  const crypto = require('node:crypto');
+  const http = require('node:http');
+  const { createBooking, db } = require('./server');
+  const phone = crypto.createECDH('prime256v1'); phone.generateKeys(); // the receiving browser's keys
+  const authSecret = crypto.randomBytes(16);
+  const got = [];
+  let reply = 201;
+  const srv = http.createServer((req, res) => {
+    const parts = [];
+    req.on('data', (c) => parts.push(c)).on('end', () => { got.push({ url: req.url, headers: req.headers, body: Buffer.concat(parts) }); res.writeHead(reply).end(); });
+  });
+  await new Promise((r) => srv.listen(0, r));
+  const ep = (n) => `http://127.0.0.1:${srv.address().port}/sub/${n}`;
+  for (const n of [1, 2]) db.prepare('INSERT INTO push_subs VALUES (?,?,?,?)').run(ep(n), phone.getPublicKey('base64url'), authSecret.toString('base64url'), 0);
+  const orig = console.log; console.log = () => {};
+  const [code] = createBooking({ barberId: 3, serviceId: 'cut', start: at(22), name: 'Imran Shah', phone: '03215556667' }, at(11));
+  console.log = orig;
+  assert.strictEqual(code, 201);
+  for (let i = 0; i < 50 && got.length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.strictEqual(got.length, 2);
+  const { headers, body } = got[0];
+  assert.strictEqual(headers['content-encoding'], 'aes128gcm');
+  // decrypt as the phone would (RFC 8291, receiver side)
+  const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
+  const salt = body.subarray(0, 16), idlen = body[20], asPub = body.subarray(21, 21 + idlen), ct = body.subarray(21 + idlen);
+  const ikm = hmac(hmac(authSecret, phone.computeSecret(asPub)), Buffer.concat([Buffer.from('WebPush: info\0'), phone.getPublicKey(), asPub, Buffer.from([1])]));
+  const prk = hmac(salt, ikm);
+  const d = crypto.createDecipheriv('aes-128-gcm', hmac(prk, Buffer.from('Content-Encoding: aes128gcm\0\x01')).subarray(0, 16), hmac(prk, Buffer.from('Content-Encoding: nonce\0\x01')).subarray(0, 12));
+  d.setAuthTag(ct.subarray(-16));
+  const plain = Buffer.concat([d.update(ct.subarray(0, -16)), d.final()]);
+  assert.strictEqual(plain.at(-1), 2); // last-record padding delimiter
+  const msg = JSON.parse(plain.subarray(0, -1));
+  assert.strictEqual(msg.title, 'New booking for Hasham');
+  assert.match(msg.body, /^Imran Shah · Hair Cut · .*10:00 pm · Rs 400$/);
+  // VAPID: signed by the server key, for this push service, not expired
+  const [, t, k] = headers.authorization.match(/^vapid t=([^,]+), k=(.+)$/);
+  const [h64, c64, s64] = t.split('.');
+  const raw = Buffer.from(k, 'base64url');
+  const pub = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: raw.subarray(1, 33).toString('base64url'), y: raw.subarray(33).toString('base64url') }, format: 'jwk' });
+  assert.ok(crypto.verify('sha256', Buffer.from(`${h64}.${c64}`), { key: pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(s64, 'base64url')));
+  const claims = JSON.parse(Buffer.from(c64, 'base64url'));
+  assert.strictEqual(claims.aud, new URL(ep(1)).origin);
+  assert.ok(claims.exp > Date.now() / 1000 && claims.sub);
+  // a phone that turned alerts off answers 410 -> removed
+  reply = 410;
+  const { notifyOwner } = require('./server');
+  await notifyOwner({ title: 't', body: 'b' });
+  srv.close();
+  assert.strictEqual(db.prepare('SELECT COUNT(*) n FROM push_subs').get().n, 0);
+});

@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const C = require('./core');
+const push = require('./push');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
@@ -22,6 +23,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS bookings (
   CREATE TABLE IF NOT EXISTS standby (
   id INTEGER PRIMARY KEY, token TEXT NOT NULL, barber_id INTEGER NOT NULL, service_id TEXT NOT NULL, date TEXT NOT NULL,
   name TEXT NOT NULL, phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', best INTEGER, created_at INTEGER NOT NULL);`);
+db.exec('CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL)');
+const PUSH_KEYS = push.keys(db);
 // added after first release: databases created earlier lack this column
 if (!db.prepare('PRAGMA table_info(bookings)').all().some((c) => c.name === 'nudged'))
   db.exec('ALTER TABLE bookings ADD COLUMN nudged INTEGER NOT NULL DEFAULT 0');
@@ -53,6 +56,19 @@ const waBody = (phone, text, tpl) => process.env.WA_TEMPLATES === '1' && tpl
   ? { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: tpl[0], language: { code: process.env.WA_LANG || 'en' },
       components: [{ type: 'body', parameters: tpl[1].map((p) => ({ type: 'text', text: String(p).replace(/\s+/g, ' ').trim() })) }] } }
   : { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: text } };
+
+// "New booking" alert to every phone/laptop that turned on alerts in the dashboard. Fire-and-forget like WhatsApp.
+async function notifyOwner(payload) {
+  // push services want a contact URL or mailto; the site's own https address works on Render
+  const subject = BASE_URL.startsWith('https://') ? BASE_URL : 'mailto:owner@localhost';
+  for (const sub of db.prepare('SELECT * FROM push_subs').all()) {
+    try {
+      const status = await push.send(sub, payload, PUSH_KEYS, subject);
+      if (status === 404 || status === 410) db.prepare('DELETE FROM push_subs WHERE endpoint=?').run(sub.endpoint); // phone unsubscribed
+      else if (status >= 400) console.error('[push] failed', status, new URL(sub.endpoint).host);
+    } catch (e) { console.error('[push] error', e.message); }
+  }
+}
 
 async function whatsapp(phone, text, tpl) {
   if (phone.startsWith(DEMO_PHONE)) return;
@@ -216,6 +232,7 @@ function createBooking(body, now = Date.now()) {
   const b = db.prepare('SELECT * FROM bookings WHERE id=?').get(lastInsertRowid);
   whatsapp(phone, `Assalam o Alaikum ${name}! Your booking at ${C.config.salonName} is confirmed.\n${service.name} with ${barber.name}\n${fmtDay(start)}, ${fmtTime(start)} · Rs ${b.price}\nWe hold your turn for ${C.GRACE_MIN} minutes. Track your turn live or cancel: ${trackLink(b)}`,
     ['booking_confirmed', [name, `${service.name} with ${barber.name}`, `${fmtDay(start)}, ${fmtTime(start)}`, b.price, trackLink(b)]]);
+  notifyOwner({ title: `New booking for ${barber.name}`, body: `${name} · ${service.name} · ${fmtDay(start)}, ${fmtTime(start)} · Rs ${b.price}`, tag: `booking-${b.id}` });
   return [201, { id: b.id, token }];
 }
 
@@ -301,7 +318,7 @@ function ics(barberId) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Salon//Bookings//EN', `X-WR-CALNAME:${barberById(barberId).name} bookings`, ...events, 'END:VCALENDAR'].join('\r\n');
 }
 
-const STATIC = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' };
+const STATIC = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const PUBLIC = path.join(__dirname, 'public');
 // "My bookings": phone + the name used when booking. View-only (no token, so no cancel), and the same
 // answer for a wrong number or a wrong name, so it doesn't reveal who has booked.
@@ -392,6 +409,21 @@ async function handle(req, res) {
       db.exec('DELETE FROM bookings; DELETE FROM standby;');
       return send(res, 200, { ok: true });
     }
+    if (p === '/api/admin/push/key') return send(res, 200, { key: push.b64u(PUSH_KEYS.publicRaw) });
+    if (p === '/api/admin/push/subscribe' && req.method === 'POST') {
+      const { endpoint, keys } = await readJson(req);
+      if (!/^https:\/\//.test(endpoint || '') || !keys?.p256dh || !keys?.auth) return send(res, 400, { error: 'Bad subscription' });
+      db.prepare('INSERT OR REPLACE INTO push_subs (endpoint,p256dh,auth,created_at) VALUES (?,?,?,?)').run(endpoint, keys.p256dh, keys.auth, Date.now());
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/push/unsubscribe' && req.method === 'POST') {
+      db.prepare('DELETE FROM push_subs WHERE endpoint=?').run(String((await readJson(req)).endpoint));
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/push/test' && req.method === 'POST') {
+      await notifyOwner({ title: 'Booking alerts are on ✅', body: 'You will get a notification like this for every new booking.', tag: 'test' });
+      return send(res, 200, { ok: true });
+    }
     if (p === '/api/admin/new') { // bookings made since the dashboard last checked, any day, for the new-booking alert
       const since = Number(q.since) || Date.now();
       const rows = db.prepare('SELECT * FROM bookings WHERE created_at>? ORDER BY created_at LIMIT 50').all(since);
@@ -431,4 +463,4 @@ if (require.main === module) {
   tick();
 }
 
-module.exports = { lookupBookings, waBody, tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };
+module.exports = { notifyOwner, lookupBookings, waBody, tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };

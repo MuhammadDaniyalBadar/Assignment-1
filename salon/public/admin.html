@@ -4,6 +4,10 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Salon Dashboard</title>
 <link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0a0b">
 <link rel="stylesheet" href="style.css">
 <style>
   main { max-width: 1200px; }
@@ -40,7 +44,7 @@
   #alerts ul { list-style: none; margin: 0 0 10px; padding: 0; }
   #alerts button { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; padding: 10px 22px; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(200,16,46,.35); } }
-  #bell.off { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  #bell.off, #pushbtn.off { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -61,7 +65,7 @@
         <button type="button" id="next" aria-label="Next day">›</button>
         <button type="button" id="today">Today</button>
       </div>
-      <div class="row"><button type="button" id="bell" class="off">🔕 Turn on booking sound</button><button type="button" id="lock" class="quiet">Lock</button></div>
+      <div class="row"><button type="button" id="pushbtn" class="off" hidden>📱 Turn on alerts on this device</button><button type="button" id="bell" class="off">🔕 Turn on booking sound</button><button type="button" id="lock" class="quiet">Lock</button></div>
     </div>
     <div id="alerts" hidden role="alert"></div>
     <div class="stats" id="stats"></div>
@@ -215,7 +219,7 @@ async function checkNew() {
     since = r.items.at(-1).created_at;
     unseen.push(...r.items);
     renderAlerts(); chime(); load();
-    try { if (Notification.permission === 'granted') r.items.forEach((x) => new Notification(`New booking for ${x.barber}`, { body: `${x.name} · ${x.service} · ${when(x.start)}` })); } catch {}
+    try { if (Notification.permission === 'granted') r.items.forEach((x) => new Notification(`New booking for ${x.barber}`, { body: `${x.name} · ${x.service} · ${when(x.start)}`, tag: `booking-${x.id}` })); } catch {}
     clearInterval(again); again = setInterval(chime, 30000);
   } catch {}
 }
@@ -228,6 +232,42 @@ $('#bell').onclick = () => {
 };
 document.addEventListener('pointerdown', (e) => e.target.id !== 'bell' && unlock()); // any click on the page re-enables sound after a reload
 setInterval(checkNew, 10000);
+
+// ---- Phone alerts (Web Push): notifications even when this page is closed or the phone is locked.
+// iPhone only allows this from the Home Screen app (Share → Add to Home Screen), iOS 16.4+.
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const pushSub = async () => { const reg = canPush && await navigator.serviceWorker.getRegistration('/'); return reg ? reg.pushManager.getSubscription() : null; };
+async function pushLabel() {
+  const on = await pushSub().catch(() => null);
+  $('#pushbtn').hidden = false;
+  $('#pushbtn').textContent = on ? '📱 Alerts on this device ✓' : '📱 Turn on alerts on this device';
+  $('#pushbtn').classList.toggle('off', !on);
+}
+$('#pushbtn').onclick = async () => {
+  if (!canPush) return alert(isIOS
+    ? 'On iPhone: tap Share → "Add to Home Screen", open the dashboard from that new icon, then tap this button again. (Needs iOS 16.4 or newer.)'
+    : 'This browser cannot show alerts. Please use Chrome.');
+  const hdr = { 'x-pin': pin };
+  try {
+    const old = await pushSub();
+    if (old) {
+      if (!confirm('Turn off booking alerts on this device?')) return;
+      await api('/api/admin/push/unsubscribe', { method: 'POST', headers: hdr, body: JSON.stringify({ endpoint: old.endpoint }) });
+      await old.unsubscribe();
+      return pushLabel();
+    }
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    if ((await Notification.requestPermission()) !== 'granted') return alert('Notifications are blocked. Allow notifications for this site in the browser settings, then try again.');
+    const { key } = await api('/api/admin/push/key', { headers: hdr });
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) });
+    await api('/api/admin/push/subscribe', { method: 'POST', headers: hdr, body: JSON.stringify(sub) });
+    await api('/api/admin/push/test', { method: 'POST', headers: hdr });
+  } catch (e) { $('#err').textContent = 'Could not turn on alerts: ' + e.message; }
+  pushLabel();
+};
+if (canPush || isIOS) pushLabel();
 
 api('/api/menu').then((m) => {
   services = Object.fromEntries(m.services.map((s) => [s.id, s.name]));
