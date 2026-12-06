@@ -4,11 +4,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Earlier Slot</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="turn.css">
 </head>
 <body>
-<header><h1>Earlier <span>slot</span></h1><p><a class="gold" href="/">← Back to salon</a></p></header>
-<main style="max-width:480px">
-  <div class="card" id="card" aria-live="polite">Loading…</div>
+<header><h1>Earlier <span>slot</span></h1><a href="/">← Back to salon</a></header>
+<main>
+  <div id="card" aria-live="polite"><p class="note">Loading…</p></div>
   <p class="error" id="err" role="alert"></p>
 </main>
 <script src="app.js"></script>
@@ -21,14 +22,22 @@ const token = `?t=${encodeURIComponent(qs.get('t'))}`;
 async function load() {
   try {
     const s = await api(path + token);
-    if (s.status !== 'waiting') return ($('#card').textContent = 'This offer has already been used. Check your WhatsApp for your booking link.');
-    $('#card').innerHTML = s.slot
-      ? `<p>${esc(s.name)}, ${esc(s.service)} with <strong>${esc(s.barber)}</strong></p><p class="big">${time(s.slot)}</p>
-         <p class="muted">First person to tap gets it. If you already have a later booking, it will be moved here.</p>
-         <button class="primary" id="claim">Book this slot</button>`
-      : 'Sorry, that slot has been taken. You are still on the standby list and will get another message if a slot opens.';
+    const msg = (pill, cls, text) => ($('#card').innerHTML = `<div class="card hero"><p class="hi">Hi ${esc(s.name)}</p>
+      <p class="what">${esc(s.service)} with ${esc(s.barber)}</p><span class="pill ${cls}">${pill}</span></div>
+      <p class="note">${text}</p><a class="primary" href="/">Back to salon</a>`);
+    if (s.status !== 'waiting') return msg('Already used', '', 'This offer has already been used. Check your WhatsApp for your booking link.');
+    if (!s.slot) return msg('Slot taken', 'bad', 'Sorry, someone else took that slot. You are still on the standby list and will get another message if a slot opens.');
+    $('#card').innerHTML = `
+      <div class="card hero">
+        <p class="hi">Good news, ${esc(s.name)}!</p>
+        <p class="what">${esc(s.service)} with ${esc(s.barber)}</p>
+        <p class="label">Free slot at</p><p class="big">${time(s.slot)}</p>
+        <span class="pill go">${esc(dayLabel(new Date(s.slot).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })))}</span>
+      </div>
+      <button class="primary" id="claim">Book this slot</button>
+      <p class="note">The first person to tap gets it. If you already have a later booking, it will move to this time.</p>`;
     if (s.slot) $('#claim').onclick = claim;
-  } catch (e) { $('#card').textContent = e.message; }
+  } catch (e) { $('#card').innerHTML = `<p class="note">${esc(e.message)}</p>`; }
 }
 
 async function claim() {
