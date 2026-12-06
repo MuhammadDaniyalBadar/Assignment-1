@@ -135,3 +135,14 @@ test('demo sample day: fills the queue, never messages its fake customers', () =
   assert.ok(!w.logs.some((l) => l.includes('+9239999999')));
   assert.ok(db.prepare(`SELECT COUNT(*) n FROM bookings WHERE status='no_show' AND phone LIKE '9239999999%'`).get().n > 0);
 });
+
+test('production sends approved templates with params in order; dev sends plain text', () => {
+  const { waBody } = require('./server');
+  const tpl = ['booking_confirmed', ['Ali  Khan', 'Haircut with Atif', 'Thu, 10 Dec, 1:15 pm', 1200, 'https://x/track.html?id=1&t=a']];
+  assert.strictEqual(waBody('923001234567', 'hi', tpl).type, 'text');
+  process.env.WA_TEMPLATES = '1';
+  const b = waBody('923001234567', 'hi', tpl);
+  delete process.env.WA_TEMPLATES;
+  assert.strictEqual(b.template.name, 'booking_confirmed');
+  assert.deepStrictEqual(b.template.components[0].parameters.map((p) => p.text), ['Ali Khan', 'Haircut with Atif', 'Thu, 10 Dec, 1:15 pm', '1200', 'https://x/track.html?id=1&t=a']);
+});

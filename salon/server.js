@@ -44,7 +44,14 @@ function timeline(barberId, date, now = Date.now()) {
 const DEMO_MODE = process.env.DEMO_MODE === '1';
 const DEMO_PHONE = '9239999999'; // sample-day customers: never messaged, so no stranger gets WhatsApp
 
-async function whatsapp(phone, text) {
+// Real customers haven't messaged the salon first, so production (WA_TEMPLATES=1) must send Meta-approved templates.
+// tpl = [templateName, [body params in order]]; the template texts to create in WhatsApp Manager are in WHATSAPP.md.
+const waBody = (phone, text, tpl) => process.env.WA_TEMPLATES === '1' && tpl
+  ? { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: tpl[0], language: { code: process.env.WA_LANG || 'en' },
+      components: [{ type: 'body', parameters: tpl[1].map((p) => ({ type: 'text', text: String(p).replace(/\s+/g, ' ').trim() })) }] } }
+  : { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: text } };
+
+async function whatsapp(phone, text, tpl) {
   if (phone.startsWith(DEMO_PHONE)) return;
   const { WA_TOKEN, WA_PHONE_ID } = process.env;
   if (!WA_TOKEN || !WA_PHONE_ID) return console.log(`[whatsapp:dev] -> +${phone}\n${text}\n`);
@@ -52,7 +59,7 @@ async function whatsapp(phone, text) {
     const r = await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${WA_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: text } }),
+      body: JSON.stringify(waBody(phone, text, tpl)),
     });
     if (!r.ok) console.error('[whatsapp] failed', r.status, await r.text());
     else console.log(`[whatsapp] sent to +${phone}`);
@@ -61,7 +68,8 @@ async function whatsapp(phone, text) {
   }
 }
 const sendNoShow = (b) =>
-  whatsapp(b.phone, `Assalam o Alaikum ${b.name}, ${barberById(b.barber_id).name} waited ${C.GRACE_MIN} minutes past your turn, so the next customer has been called. You can book again anytime: ${BASE_URL}`);
+  whatsapp(b.phone, `Assalam o Alaikum ${b.name}, ${barberById(b.barber_id).name} waited ${C.GRACE_MIN} minutes past your turn, so the next customer has been called. You can book again anytime: ${BASE_URL}`,
+    ['no_show', [b.name, barberById(b.barber_id).name, BASE_URL]]);
 const trackLink = (b) => `${BASE_URL}/track.html?id=${b.id}&t=${b.token}`;
 const DAY = 24 * 60 * C.MIN;
 const activeOn = (phone, date) =>
@@ -79,7 +87,8 @@ function offerGaps(barberId, date, now = Date.now()) {
     const best = Math.min(s.best ?? Infinity, mine ? mine.start : Infinity);
     if (!slot || slot >= best || (mine && mine.status !== 'booked')) continue;
     db.prepare('UPDATE standby SET best=? WHERE id=?').run(slot, s.id);
-    whatsapp(s.phone, `Good news ${s.name}! ${barber.name} just got free at ${fmtTime(slot)} (${fmtDay(slot)}). First to tap gets it:\n${BASE_URL}/standby.html?id=${s.id}&t=${s.token}`);
+    whatsapp(s.phone, `Good news ${s.name}! ${barber.name} just got free at ${fmtTime(slot)} (${fmtDay(slot)}). First to tap gets it:\n${BASE_URL}/standby.html?id=${s.id}&t=${s.token}`,
+      ['slot_open', [s.name, barber.name, `${fmtTime(slot)} (${fmtDay(slot)})`, `${BASE_URL}/standby.html?id=${s.id}&t=${s.token}`]]);
   }
 }
 
@@ -97,7 +106,8 @@ function nudgeRebook(now) {
     for (let i = 0; i < 7 && !slot; i++) slot = firstSlot(b.barber_id, b.service_id, C.dateOf(now + i * DAY), now);
     whatsapp(b.phone, `Assalam o Alaikum ${b.name}! It's been ${REBOOK_DAYS >= 7 ? `${Math.round(REBOOK_DAYS / 7)} weeks` : REBOOK_DAYS >= 1 ? `${REBOOK_DAYS} days` : 'a while'} since your ${serviceById(b.service_id).name} with ${barber.name}. Time for a fresh look?` +
       (slot ? ` ${barber.name} is free ${fmtDay(slot)}, ${fmtTime(slot)}.` : '') +
-      `\nBook in one tap: ${BASE_URL}/?barber=${b.barber_id}&service=${b.service_id}`);
+      `\nBook in one tap: ${BASE_URL}/?barber=${b.barber_id}&service=${b.service_id}`,
+      ['come_back', [b.name, serviceById(b.service_id).name, barber.name, `${BASE_URL}/?barber=${b.barber_id}&service=${b.service_id}`]]);
   }
 }
 
@@ -114,7 +124,8 @@ function tick(now = Date.now()) {
     for (const b of timeline(barber.id, today, now)) {
       if (b.status === 'booked' && !b.reminded && b.estStart - now <= REMINDER_MIN * C.MIN) {
         db.prepare('UPDATE bookings SET reminded=1 WHERE id=?').run(b.id);
-        whatsapp(b.phone, `Reminder: your ${serviceById(b.service_id).name} with ${barber.name} is at about ${fmtTime(b.estStart)}. Please arrive on time; we hold your turn for ${C.GRACE_MIN} minutes.\nLive status: ${trackLink(b)}`);
+        whatsapp(b.phone, `Reminder: your ${serviceById(b.service_id).name} with ${barber.name} is at about ${fmtTime(b.estStart)}. Please arrive on time; we hold your turn for ${C.GRACE_MIN} minutes.\nLive status: ${trackLink(b)}`,
+          ['turn_reminder', [serviceById(b.service_id).name, barber.name, fmtTime(b.estStart), trackLink(b)]]);
       }
     }
   }
@@ -200,7 +211,8 @@ function createBooking(body, now = Date.now()) {
     .prepare('INSERT INTO bookings (token,barber_id,service_id,name,phone,start,minutes,price,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
     .run(token, barber.id, service.id, name, phone, start, service.minutes, C.price(service, barber), now);
   const b = db.prepare('SELECT * FROM bookings WHERE id=?').get(lastInsertRowid);
-  whatsapp(phone, `Assalam o Alaikum ${name}! Your booking at ${C.config.salonName} is confirmed.\n${service.name} with ${barber.name}\n${fmtDay(start)}, ${fmtTime(start)} · Rs ${b.price}\nWe hold your turn for ${C.GRACE_MIN} minutes. Track your turn live or cancel: ${trackLink(b)}`);
+  whatsapp(phone, `Assalam o Alaikum ${name}! Your booking at ${C.config.salonName} is confirmed.\n${service.name} with ${barber.name}\n${fmtDay(start)}, ${fmtTime(start)} · Rs ${b.price}\nWe hold your turn for ${C.GRACE_MIN} minutes. Track your turn live or cancel: ${trackLink(b)}`,
+    ['booking_confirmed', [name, `${service.name} with ${barber.name}`, `${fmtDay(start)}, ${fmtTime(start)}`, b.price, trackLink(b)]]);
   return [201, { id: b.id, token }];
 }
 
@@ -215,7 +227,8 @@ function joinStandby(body, now = Date.now()) {
   const best = Math.min(firstSlot(barber.id, service.id, date, now) ?? Infinity, mine ? mine.start : Infinity);
   db.prepare('INSERT INTO standby (token,barber_id,service_id,date,name,phone,best,created_at) VALUES (?,?,?,?,?,?,?,?)')
     .run(crypto.randomBytes(12).toString('hex'), barber.id, service.id, date, name, phone, Number.isFinite(best) ? best : null, now);
-  whatsapp(phone, `You're on ${barber.name}'s standby list for ${fmtDay(C.dayStart(date) + 12 * 60 * C.MIN)}, ${name}. If an earlier slot opens we'll WhatsApp you a link; the first person to tap it gets the slot.`);
+  whatsapp(phone, `You're on ${barber.name}'s standby list for ${fmtDay(C.dayStart(date) + 12 * 60 * C.MIN)}, ${name}. If an earlier slot opens we'll WhatsApp you a link; the first person to tap it gets the slot.`,
+    ['standby_joined', [barber.name, fmtDay(C.dayStart(date) + 12 * 60 * C.MIN), name]]);
   return [201, { ok: true }];
 }
 
@@ -387,4 +400,4 @@ if (require.main === module) {
   tick();
 }
 
-module.exports = { tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };
+module.exports = { waBody, tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };
