@@ -51,5 +51,4 @@ button.link { border: 0; padding: 8px 0; margin-top: 8px; text-decoration: under
 #menu summary { cursor: pointer; font-family: Oswald, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
 #menu td.num { white-space: nowrap; }
 img.logo { display: block; margin: 0 auto 12px; }
-.tag { margin: 6px 0 0; color: var(--silver); font-size: .75rem; letter-spacing: .22em; text-transform: uppercase; }
 header a.home { display: block; margin: 0 auto; padding: 0; border: 0; }

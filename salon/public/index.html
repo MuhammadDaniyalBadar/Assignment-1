@@ -3,9 +3,19 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Book a Barber</title>
-<link rel="icon" href="logo.svg">
+<link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@800;900&display=swap">
 <style>
+  /* header = the salon's wall sign */
+  .sign { width: min(300px, 100%); margin: 0 auto 18px; font-family: 'Libre Franklin', Inter, sans-serif; text-transform: uppercase; }
+  .sign h1 { font-family: inherit; letter-spacing: 0; line-height: .95; color: #d93630; }
+  .sign h1 span { display: block; font-weight: 900; color: #d93630; }
+  .sign .a { font-size: 5.4rem; letter-spacing: -.02em; }
+  .sign .b { font-size: 2.55rem; letter-spacing: -.01em; margin-top: 4px; }
+  .sign .c { margin: 6px 0 0; text-align: right; font-weight: 800; font-size: 1rem; color: #f2f3f5; }
+  .sign .d { margin: 12px 0 4px; font-weight: 800; font-size: 1.1rem; color: #f2f3f5; }
+  .sign img { display: block; width: 100%; height: auto; }
   /* customer page only: roomy, phone-first */
   body { line-height: 1.6; }
   header { padding: 32px 20px 24px; }
@@ -51,9 +61,12 @@
 </head>
 <body>
 <header>
-  <img class="logo" src="logo.svg" alt="" width="96" height="96">
-  <h1 id="salon">Salon</h1>
-  <p class="tag">Be a groomed man · Est. 2024</p>
+  <div class="sign">
+    <h1 id="salon"><span class="a">Atif's</span><span class="b">Hair Studio</span></h1>
+    <p class="c">Be a groomed men</p>
+    <p class="d">Est. 2024</p>
+    <img src="logo.svg" alt="" width="260" height="179">
+  </div>
   <p class="muted" id="hours"></p>
   <div class="cta" id="cta"></div>
 </header>
@@ -173,7 +186,6 @@ $('#form').onsubmit = async (e) => {
 (async () => {
   menu = await api('/api/menu');
   document.title = menu.salonName;
-  $('#salon').innerHTML = esc(menu.salonName).replace(/^(\S+)/, '<span>$1</span>');
   const hhmm = (m) => time(new Date(`2026-01-01T${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00+05:00`));
   $('#hours').textContent = `Open daily ${hhmm(menu.open)} – ${hhmm(menu.close)}`;
   const tel = esc(menu.phone.replace(/\D/g, ''));
