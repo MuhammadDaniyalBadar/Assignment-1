@@ -19,7 +19,7 @@
 
 1. **Live board** (home page on Atif's phone): "This is what customers see: who's in your chair, how many are waiting, when you're free."
 2. **Atif sends "Hi"** to the test number from his WhatsApp. His number must already be in Meta's **To** list.
-3. **Book with Atif's number:** pick Atif and Haircut, and point out the "Bilal / Usman is free sooner" suggestion. Book the **nearest** time. Within seconds he gets the **confirmation**, and within about 30 seconds the **reminder** (because the turn is less than 30 minutes away).
+3. **Book with Atif's number:** pick Atif and Haircut, and point out the "Basit / Hasham is free sooner" suggestion. Book the **nearest** time. Within seconds he gets the **confirmation**, and within about 30 seconds the **reminder** (because the turn is less than 30 minutes away).
 4. **The "my turn" page** (link in the WhatsApp message): live time, people ahead, cancel button.
 5. **Dashboard** (`/admin.html` on a laptop or his phone): show **Arrived → Start → Done** on his booking, and the earnings going up.
 6. **Standby:** on the booking form, with Atif's number, tap "Get a WhatsApp alert if an earlier slot opens". Then on the dashboard **Cancel** an earlier sample booking of Atif's. He gets "Atif just got free at …" with a **Book this slot** button.

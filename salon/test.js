@@ -165,7 +165,7 @@ test('my bookings: needs number + booked name, view-only, throttled', async () =
   const [ok, list] = lookupBookings({ phone: '+92 311 7654321', name: ' zain raza ' }, 'ip1', now);
   assert.strictEqual(ok, 200);
   assert.strictEqual(list.length, 1);
-  assert.strictEqual(list[0].barber, 'Bilal');
+  assert.strictEqual(list[0].barber, 'Basit');
   assert.ok(!('token' in list[0]) && !('id' in list[0]) && !('phone' in list[0]));
   assert.deepStrictEqual(lookupBookings({ phone: '03117654321', name: 'Ali' }, 'ip1', now)[1], []); // wrong name looks like no bookings
   for (let i = 0; i < 8; i++) lookupBookings({ phone: '03117654321', name: 'x' + i }, 'ip1', now);

@@ -17,8 +17,11 @@ const config = {
   slotStep: 15,
   barbers: [
     { id: 1, name: 'Atif', level: 'Owner · Master Barber', owner: true },
-    { id: 2, name: 'Bilal', level: 'Senior Barber' },
-    { id: 3, name: 'Usman', level: 'Barber' },
+    { id: 2, name: 'Basit', level: 'Senior Barber' },
+    { id: 3, name: 'Hasham', level: 'Senior Barber' },
+    { id: 4, name: 'Umer', level: 'Senior Barber' },
+    { id: 5, name: 'Ayan', level: 'Mid-level Barber' },
+    { id: 6, name: 'Sajid', level: 'Mid-level Barber' },
   ],
   services: [
     S('Hair cut', 'cut', 'Hair Cut', 30, 400, { atif: 500 }),

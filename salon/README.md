@@ -45,7 +45,7 @@ Ticker (every 30s)         ──► reminder before the turn; auto no-show 15 m
 
 ## Growth features
 
-1. **Suggest another barber.** When the chosen barber's first free time is 30+ minutes later than another barber's (or he's fully booked), the booking form shows: "Atif is next free at 6:00 pm. Bilal (Senior Barber) is free at 3:45 pm for Rs 950", with a one-tap switch.
+1. **Suggest another barber.** When the chosen barber's first free time is 30+ minutes later than another barber's (or he's fully booked), the booking form shows: "Atif is next free at 6:00 pm. Basit (Senior Barber) is free at 3:45 pm for Rs 950", with a one-tap switch.
 2. **Standby list for empty slots.** Customers tap "Get a WhatsApp alert if an earlier slot opens". When a booking is cancelled, marked no-show, or Atif finishes early, everyone on that barber's standby list for that day gets a link, but only if the new slot is earlier than what they already have. The first to tap **Book this slot** gets it, and their later booking is moved in one transaction (it's never lost). Their old slot is then offered to the rest of the list.
 3. **Rebooking reminder.** `REBOOK_DAYS` after a finished visit, if the customer hasn't booked since, they get one WhatsApp message with that barber's next free slot and a link that opens the form with barber and service already selected. It's sent only during opening hours, only once per visit, and only for visits from the last 2 weeks of that window, so turning it on never mass-messages old customers.
 
