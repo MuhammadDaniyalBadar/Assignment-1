@@ -332,9 +332,29 @@ function lookupBookings(body, ip, now = Date.now()) {
   const phone = C.normalizePhone(body.phone);
   const name = String(body.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
   if (!phone || name.length < 2) return [400, { error: 'Enter your WhatsApp number and the name you booked with.' }];
-  const rows = db.prepare(`SELECT * FROM bookings WHERE phone=? AND start>=? AND ${ACTIVE} ORDER BY start`).all(phone, C.dayStart(C.dateOf(now)));
-  const mine = rows.filter((b) => b.name.trim().toLowerCase().replace(/\s+/g, ' ') === name);
-  return [200, mine.map((b) => { const { id, name: _, ...v } = bookingView(b, now); return v; })];
+  const same = (b) => b.name.trim().toLowerCase().replace(/\s+/g, ' ') === name;
+  const from = C.dayStart(C.dateOf(now));
+  const upcoming = db.prepare(`SELECT * FROM bookings WHERE phone=? AND start>=? AND ${ACTIVE} ORDER BY start`).all(phone, from).filter(same);
+  const past = db.prepare(`SELECT * FROM bookings WHERE phone=? AND NOT (start>=? AND ${ACTIVE}) ORDER BY start DESC LIMIT 200`).all(phone, from).filter(same).slice(0, 20);
+  return [200, {
+    upcoming: upcoming.map((b) => { const { id, name: _, ...v } = bookingView(b, now); return v; }),
+    past: past.map((b) => ({ start: b.start, status: b.status, price: b.price, barber: barberById(b.barber_id).name, service: serviceOf(b.service_id).name })),
+  }];
+}
+
+// Owner's history: per-day and per-barber totals between two dates (inclusive). Earnings count only finished ("done") bookings.
+function report(from, to) {
+  const rows = db.prepare('SELECT barber_id, start, status, price FROM bookings WHERE start>=? AND start<?').all(C.dayStart(from), C.dayStart(to) + 24 * 60 * C.MIN);
+  const blank = () => ({ done: 0, earned: 0, noShow: 0, cancelled: 0 });
+  const add = (t, b) => { if (b.status === 'done') { t.done++; t.earned += b.price; } else if (b.status === 'no_show') t.noShow++; else if (b.status === 'cancelled') t.cancelled++; };
+  const days = new Map(), barbers = new Map(C.config.barbers.map((b) => [b.id, { id: b.id, name: b.name, ...blank() }])), totals = blank();
+  for (const b of rows) {
+    const d = C.dateOf(b.start);
+    if (!days.has(d)) days.set(d, { date: d, ...blank() });
+    add(days.get(d), b); add(totals, b);
+    if (barbers.has(b.barber_id)) add(barbers.get(b.barber_id), b);
+  }
+  return { from, to, totals, barbers: [...barbers.values()], days: [...days.values()].sort((a, b) => b.date.localeCompare(a.date)) };
 }
 
 async function handle(req, res) {
@@ -430,6 +450,11 @@ async function handle(req, res) {
       return send(res, 200, { now: Date.now(), items: rows.map((b) => ({ id: b.id, name: b.name, start: b.start, price: b.price, created_at: b.created_at,
         barber: barberById(b.barber_id).name, service: serviceOf(b.service_id).name })) });
     }
+    if (p === '/api/admin/report') {
+      if (!validDate(q.from) || !validDate(q.to) || q.from > q.to) return send(res, 400, { error: 'Pick a valid From and To date' });
+      if (C.dayStart(q.to) - C.dayStart(q.from) > 366 * 24 * 60 * C.MIN) return send(res, 400, { error: 'Pick a range of one year or less' });
+      return send(res, 200, report(q.from, q.to));
+    }
     if (p === '/api/admin/day') {
       return send(res, 200, C.config.barbers.map((barber) => {
         const from = C.dayStart(date);
@@ -463,4 +488,4 @@ if (require.main === module) {
   tick();
 }
 
-module.exports = { notifyOwner, lookupBookings, waBody, tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };
+module.exports = { report, notifyOwner, lookupBookings, waBody, tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };

@@ -162,12 +162,20 @@ test('my bookings: needs number + booked name, view-only, throttled', async () =
   const [made] = await createBooking({ barberId: 2, serviceId: 'beard', start: at(21, 30), name: 'Zain  Raza', phone: '03117654321' }, now);
   console.log = orig;
   assert.strictEqual(made, 201);
-  const [ok, list] = lookupBookings({ phone: '+92 311 7654321', name: ' zain raza ' }, 'ip1', now);
+  const [ok, { upcoming: list, past }] = lookupBookings({ phone: '+92 311 7654321', name: ' zain raza ' }, 'ip1', now);
   assert.strictEqual(ok, 200);
   assert.strictEqual(list.length, 1);
+  assert.strictEqual(past.length, 0);
   assert.strictEqual(list[0].barber, 'Basit');
   assert.ok(!('token' in list[0]) && !('id' in list[0]) && !('phone' in list[0]));
-  assert.deepStrictEqual(lookupBookings({ phone: '03117654321', name: 'Ali' }, 'ip1', now)[1], []); // wrong name looks like no bookings
+  assert.deepStrictEqual(lookupBookings({ phone: '03117654321', name: 'Ali' }, 'ip1', now)[1], { upcoming: [], past: [] }); // wrong name looks like no bookings
+  // the next day, the same booking shows under past visits once finished
+  const { db } = require('./server');
+  db.prepare("UPDATE bookings SET status='done' WHERE phone='923117654321'").run();
+  const later = lookupBookings({ phone: '03117654321', name: 'Zain Raza' }, 'ip9', now + 24 * 60 * M)[1];
+  assert.strictEqual(later.upcoming.length, 0);
+  assert.deepStrictEqual(later.past.map((b) => [b.status, b.barber]), [['done', 'Basit']]);
+  assert.ok(!('token' in later.past[0]) && !('phone' in later.past[0]) && !('name' in later.past[0]));
   for (let i = 0; i < 8; i++) lookupBookings({ phone: '03117654321', name: 'x' + i }, 'ip1', now);
   assert.strictEqual(lookupBookings({ phone: '03117654321', name: 'zain raza' }, 'ip1', now)[0], 429);
   assert.strictEqual(lookupBookings({ phone: '03117654321', name: 'zain raza' }, 'ip1', now + 11 * M)[0], 200);
@@ -224,4 +232,20 @@ test('phone alerts: new booking is pushed encrypted + signed; dead phones are re
   await notifyOwner({ title: 't', body: 'b' });
   srv.close();
   assert.strictEqual(db.prepare('SELECT COUNT(*) n FROM push_subs').get().n, 0);
+});
+
+test('reports: per-day and per-barber totals count only finished bookings', () => {
+  process.env.DB_FILE = ':memory:';
+  const { report, db } = require('./server');
+  db.exec('DELETE FROM bookings');
+  const ins = db.prepare('INSERT INTO bookings (barber_id, service_id, name, phone, start, minutes, price, status, token, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
+  const d1 = Date.parse('2026-03-02T15:00:00+05:00'), d2 = Date.parse('2026-03-03T23:30:00+05:00'); // 11:30 pm still belongs to the 3rd in Karachi
+  [[1, d1, 500, 'done'], [2, d1, 400, 'done'], [2, d1 + 3600e3, 400, 'no_show'], [1, d2, 1500, 'done'], [3, d2, 400, 'cancelled'], [3, d2, 999, 'booked']]
+    .forEach(([b, t, p, st], i) => ins.run(b, 'hair', 'C' + i, '92300000000' + i, t, 30, p, st, 'tk' + i, t));
+  const r = report('2026-03-01', '2026-03-03');
+  assert.deepStrictEqual(r.totals, { done: 3, earned: 2400, noShow: 1, cancelled: 1 });
+  assert.deepStrictEqual(r.days.map((d) => [d.date, d.done, d.earned]), [['2026-03-03', 1, 1500], ['2026-03-02', 2, 900]]);
+  const by = Object.fromEntries(r.barbers.map((b) => [b.id, [b.done, b.earned, b.noShow, b.cancelled]]));
+  assert.deepStrictEqual([by[1], by[2], by[3]], [[2, 2000, 0, 0], [1, 400, 1, 0], [0, 0, 0, 1]]);
+  assert.strictEqual(report('2026-03-03', '2026-03-03').totals.earned, 1500);
 });

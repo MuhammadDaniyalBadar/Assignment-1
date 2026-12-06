@@ -44,6 +44,20 @@
   #alerts ul { list-style: none; margin: 0 0 10px; padding: 0; }
   #alerts button { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; padding: 10px 22px; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(200,16,46,.35); } }
+  #dayTitle { margin: 0 0 10px; font: 600 1.3rem Oswald, sans-serif; letter-spacing: .03em; }
+  #dayTitle small { color: var(--muted); font: 400 .9rem system-ui, sans-serif; letter-spacing: 0; margin-left: 8px; }
+  #app.rep #day, #app.rep #stats, #app.rep #dayTitle, #app.rep .datenav, #app:not(.rep) #report { display: none; }
+  #report .ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  #report .ctrl input { width: 160px; margin: 0; }
+  #report .card { margin-bottom: 16px; }
+  #report h3 { margin: 0 0 8px; font: 600 1.1rem Oswald, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+  .tbl { overflow-x: auto; }
+  .tbl table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .tbl th, .tbl td { padding: 9px 8px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  .tbl th { color: var(--muted); font-weight: 500; font-size: .85rem; border-top: 0; }
+  .tbl th:first-child, .tbl td:first-child { text-align: left; }
+  .tbl tfoot td { font-weight: 700; border-top: 2px solid var(--line); }
+  .tbl a { color: var(--gold); }
   #bell.off, #pushbtn.off { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 </style>
 </head>
@@ -60,15 +74,32 @@
   <div id="app" hidden>
     <div class="bar">
       <div class="row">
-        <button type="button" id="prev" aria-label="Previous day">‹</button>
+        <span class="row datenav" style="gap:8px"><button type="button" id="prev" aria-label="Previous day">‹</button>
         <input id="date" type="date" aria-label="Day">
         <button type="button" id="next" aria-label="Next day">›</button>
-        <button type="button" id="today">Today</button>
+        <button type="button" id="today">Today</button></span>
+        <button type="button" id="reportBtn">📊 Reports</button>
       </div>
       <div class="row"><button type="button" id="pushbtn" class="off" hidden>📱 Turn on alerts on this device</button><button type="button" id="bell" class="off">🔕 Turn on booking sound</button><button type="button" id="lock" class="quiet">Lock</button></div>
     </div>
     <div id="alerts" hidden role="alert"></div>
+    <h2 id="dayTitle"></h2>
     <div class="stats" id="stats"></div>
+    <section id="report">
+      <div class="ctrl">
+        <button type="button" data-r="7">Last 7 days</button>
+        <button type="button" data-r="30">Last 30 days</button>
+        <button type="button" data-r="month">This month</button>
+        <button type="button" data-r="last">Last month</button>
+        <input id="rfrom" type="date" aria-label="From"> <span class="muted">to</span> <input id="rto" type="date" aria-label="To">
+        <button type="button" id="rgo">Show</button>
+        <button type="button" id="rclose" class="quiet">← Back to day view</button>
+      </div>
+      <h2 id="rtitle" style="margin:0 0 10px"></h2>
+      <div class="stats" id="rstats"></div>
+      <div class="card"><h3>By barber</h3><div class="tbl" id="rbarbers"></div></div>
+      <div class="card"><h3>By day</h3><p class="muted" style="margin:0 0 6px">Tap a date to open that day's bookings.</p><div class="tbl" id="rdays"></div></div>
+    </section>
     <p class="error" id="err" role="alert"></p>
     <div class="grid" id="day"></div>
     <details id="demo" class="past" hidden style="margin-top:32px">
@@ -106,7 +137,12 @@ const item = (x, withActs = true) => {
   </div>`;
 };
 
+const addDays = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const fmtDay = (d, year) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-PK', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) });
+
 function render(day) {
+  const shown = $('#date').value || today, isToday = shown === today;
+  $('#dayTitle').innerHTML = `${isToday ? 'Today' : fmtDay(shown, true)}<small>${isToday ? fmtDay(shown) : shown < today ? 'Past day' : 'Upcoming day'}</small>`;
   const all = day.flatMap((b) => b.bookings);
   const done = all.filter((x) => x.status === 'done');
   $('#stats').innerHTML = [
@@ -121,11 +157,11 @@ function render(day) {
     const next = b.bookings.filter((x) => ['booked', 'arrived'].includes(x.status)).sort((p, q) => (p.estStart || p.start) - (q.estStart || q.start));
     const past = b.bookings.filter((x) => !ACTIVE.includes(x.status));
     const earned = past.filter((x) => x.status === 'done').reduce((s, x) => s + x.price, 0);
-    const state = chair
+    const state = !isToday ? '' : chair
       ? `<p class="state busy">Busy · free ≈ ${time(Math.max(Date.now(), (chair.estStart || chair.start) + chair.minutes * 60000))}</p>`
       : `<p class="state free">Free now${next[0] ? ` · next at ${time(next[0].estStart || next[0].start)}` : ''}</p>`;
     return `<section class="card barber">
-      <div class="row" style="justify-content:space-between"><h3>${esc(b.name)}</h3><span class="muted">${rs(earned)} today</span></div>
+      <div class="row" style="justify-content:space-between"><h3>${esc(b.name)}</h3><span class="muted">${past.filter((x) => x.status === 'done').length} done · ${rs(earned)}${isToday ? ' today' : ''}</span></div>
       ${state}
       ${chair ? `<div class="sec">In the chair</div><div class="now">${item(chair)}</div>` : ''}
       <div class="sec">Up next (${next.length})</div>
@@ -150,7 +186,40 @@ async function load() {
   }
 }
 function show(on) { $('#app').hidden = !on; $('#login').hidden = on; }
-const shiftDay = (n) => { const d = new Date(($('#date').value || today) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); $('#date').value = d.toISOString().slice(0, 10); load(); };
+const shiftDay = (n) => { $('#date').value = addDays($('#date').value || today, n); load(); };
+
+// ---- Reports: totals for any range of days, per barber and per day
+async function report(from, to) {
+  $('#rfrom').value = from; $('#rto').value = to;
+  $('#app').classList.add('rep');
+  $('#err').textContent = '';
+  try {
+    const r = await api(`/api/admin/report?from=${from}&to=${to}`, { headers: { 'x-pin': pin } });
+    const t = r.totals;
+    $('#rtitle').textContent = from === to ? fmtDay(from, true) : `${fmtDay(from, true)} – ${fmtDay(to, true)}`;
+    $('#rstats').innerHTML = [[rs(t.earned), 'Earned'], [t.done, 'Customers done'], [t.noShow, 'No-shows'], [t.cancelled, 'Cancelled']]
+      .map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+    const head = '<tr><th></th><th>Customers</th><th>Earned</th><th>No-shows</th><th>Cancelled</th></tr>';
+    const cells = (x) => `<td>${x.done}</td><td>${rs(x.earned)}</td><td>${x.noShow}</td><td>${x.cancelled}</td>`;
+    const bs = [...r.barbers].sort((a, b) => b.earned - a.earned);
+    $('#rbarbers').innerHTML = `<table><thead>${head.replace('<th></th>', '<th>Barber</th>')}</thead><tbody>${bs.map((b) => `<tr><td>${esc(b.name)}</td>${cells(b)}</tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${cells(t)}</tr></tfoot></table>`;
+    $('#rdays').innerHTML = r.days.length
+      ? `<table><thead>${head.replace('<th></th>', '<th>Date</th>')}</thead><tbody>${r.days.map((d) => `<tr><td><a href="#" data-day="${d.date}">${fmtDay(d.date, true)}</a></td>${cells(d)}</tr>`).join('')}</tbody></table>`
+      : '<p class="empty">No bookings in these dates.</p>';
+  } catch (e) { $('#err').textContent = e.message; }
+}
+const monthStart = (d) => d.slice(0, 8) + '01';
+$('#reportBtn').onclick = () => report(addDays(today, -6), today);
+$('#report').onclick = (e) => {
+  const r = e.target.dataset.r, d = e.target.dataset.day;
+  if (r === '7') report(addDays(today, -6), today);
+  else if (r === '30') report(addDays(today, -29), today);
+  else if (r === 'month') report(monthStart(today), today);
+  else if (r === 'last') { const end = addDays(monthStart(today), -1); report(monthStart(end), end); }
+  else if (d) { e.preventDefault(); $('#app').classList.remove('rep'); $('#date').value = d; load(); window.scrollTo(0, 0); }
+};
+$('#rgo').onclick = () => { const f = $('#rfrom').value, t = $('#rto').value; if (f && t) report(f <= t ? f : t, f <= t ? t : f); };
+$('#rclose').onclick = () => { $('#app').classList.remove('rep'); load(); };
 
 $('#login').onsubmit = (e) => {
   e.preventDefault();

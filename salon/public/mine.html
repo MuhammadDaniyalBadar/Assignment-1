@@ -17,13 +17,16 @@
   .bk .what { font-weight: 600; margin-top: 4px; }
   .bk .more { color: var(--muted); font-size: .9rem; }
   #last { margin-top: 24px; }
+  .bk.past { padding: 14px 20px; }
+  .bk.past .what { margin: 0; }
 </style>
 </head>
 <body>
 <header><a class="home" href="/" aria-label="Atif's Hair Studio home"><img class="logo" src="logo.svg" alt="" width="96" height="66"></a><h1>My <span>bookings</span></h1><a href="/">← Back to salon</a></header>
 <main>
   <div id="last"></div>
-  <form class="card" id="find">
+  <p class="note" style="margin-top:20px">Enter your number and name to see your upcoming bookings and past visits.</p>
+  <form class="card" id="find" style="margin-top:12px">
     <label for="phone">WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="0300 1234567" required>
     <label for="name">Name you booked with</label><input id="name" autocomplete="name" required maxlength="40">
     <button class="primary" id="go">Find my bookings</button>
@@ -41,6 +44,7 @@ try {
 } catch {}
 
 const PILL = { booked: ['', 'Booked'], arrived: ['go', "You've arrived"], in_chair: ['go', 'In the chair'] };
+const DONE = { done: ['go', 'Done'], cancelled: ['', 'Cancelled'], no_show: ['', 'Missed'], booked: ['', 'Missed'], arrived: ['', 'Missed'], in_chair: ['go', 'Visited'] };
 const day = (ms) => new Date(ms).toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' });
 
 $('#find').onsubmit = async (e) => {
@@ -48,16 +52,25 @@ $('#find').onsubmit = async (e) => {
   $('#err').textContent = '';
   $('#go').disabled = true;
   try {
-    const list = await api('/api/lookup', { method: 'POST', body: JSON.stringify({ phone: $('#phone').value, name: $('#name').value }) });
+    const { upcoming, past } = await api('/api/lookup', { method: 'POST', body: JSON.stringify({ phone: $('#phone').value, name: $('#name').value }) });
     const today = day(Date.now());
-    $('#list').innerHTML = list.length
-      ? `<h2 style="margin:8px 0 0">Upcoming (${list.length})</h2>` + list.map((b) => `<div class="card bk">
-          <div class="when">${day(b.start) === today ? 'Today' : day(b.start)}, ${time(b.start)}</div>
+    const when = (b) => `${day(b.start) === today ? 'Today' : day(b.start)}, ${time(b.start)}`;
+    const up = upcoming.map((b) => `<div class="card bk">
+          <div class="when">${when(b)}</div>
           <div class="what">${esc(b.service)} with ${esc(b.barber)}</div>
           <div class="more">Rs ${b.price.toLocaleString('en-PK')}${b.estStart && b.estStart - b.start > 60000 ? ` · running late, about ${time(b.estStart)}` : ''}</div>
           <span class="pill ${PILL[b.status][0]}">${PILL[b.status][1]}</span>
-        </div>`).join('') + `<p class="note">To cancel, use the link in your booking message or call ${call || 'the salon'}.</p>`
-      : `<p class="note">No upcoming bookings found. Check the number, and spell the name the way you wrote it when booking.</p>`;
+        </div>`).join('');
+    const old = past.map((b) => `<div class="card bk past">
+          <div class="what">${esc(b.service)} with ${esc(b.barber)}</div>
+          <div class="more">${when(b)} · Rs ${b.price.toLocaleString('en-PK')}</div>
+          <span class="pill ${DONE[b.status]?.[0] || ''}">${DONE[b.status]?.[1] || esc(b.status)}</span>
+        </div>`).join('');
+    $('#list').innerHTML = !upcoming.length && !past.length
+      ? `<p class="note">No bookings found. Check the number, and spell the name the way you wrote it when booking.</p>`
+      : `<h2 style="margin:8px 0 0">Upcoming (${upcoming.length})</h2>`
+        + (up ? up + `<p class="note">To cancel, use the link in your booking message or call ${call || 'the salon'}.</p>` : '<p class="note">No upcoming bookings.</p>')
+        + (old ? `<h2 style="margin:24px 0 0">Past visits</h2>${old}` : '');
   } catch (err) { $('#err').textContent = err.message; }
   $('#go').disabled = false;
 };
