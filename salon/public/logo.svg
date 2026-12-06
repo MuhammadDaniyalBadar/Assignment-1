@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Atif's Hair Studio">
+  <!-- crossed straight razor and scissors, after the salon's wall sign -->
+  <circle cx="100" cy="100" r="95" fill="#0a0a0b" stroke="#d93630" stroke-width="5"/>
+  <circle cx="100" cy="100" r="85" fill="none" stroke="#f2f3f5" stroke-opacity=".22" stroke-width="1.5"/>
+  <g stroke="#0a0a0b" stroke-width="4" stroke-linejoin="round" paint-order="stroke">
+    <!-- straight razor: blade top-left, handle bottom-right -->
+    <g transform="translate(100 100) rotate(42)">
+      <path d="M-78,-13 H-6 V12 H-58 Q-76,14 -81,3 Q-84,-7 -78,-13 Z" fill="#f2f3f5"/>
+      <path d="M-76,-12 H-7" stroke="#8d939c" stroke-width="3.5" fill="none"/>
+      <rect x="-2" y="-7" width="76" height="14" rx="7" fill="#f2f3f5"/>
+      <path d="M74,0 q8,0 10,10" stroke="#f2f3f5" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <circle cx="6" cy="0" r="3.2" fill="#0a0a0b" stroke="none"/>
+      <circle cx="64" cy="0" r="2.6" fill="#0a0a0b" stroke="none"/>
+    </g>
+    <!-- scissors: tips top-right, red handles bottom-left -->
+    <g transform="translate(100 100) rotate(-42) translate(10 0)">
+      <path d="M-6,-9 L84,-1.5 L-6,0 Z" fill="#f2f3f5"/>
+      <path d="M-6,0 L84,1.5 L-6,9 Z" fill="#c9ccd2"/>
+      <path d="M-6,-5 L-32,-14 M-6,5 L-32,14" stroke="#d93630" stroke-width="7" stroke-linecap="round" fill="none"/>
+      <ellipse cx="-48" cy="-18" rx="16" ry="11" fill="none" stroke="#d93630" stroke-width="7"/>
+      <ellipse cx="-48" cy="18" rx="16" ry="11" fill="none" stroke="#d93630" stroke-width="7"/>
+      <circle cx="-4" cy="0" r="5.5" fill="#d93630" stroke-width="2.5"/>
+    </g>
+  </g>
+</svg>
