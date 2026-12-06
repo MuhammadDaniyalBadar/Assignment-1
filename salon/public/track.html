@@ -4,11 +4,33 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My Booking</title>
 <link rel="stylesheet" href="style.css">
+<style>
+  body { line-height: 1.6; }
+  header { padding: 32px 20px 24px; }
+  header a { display: inline-block; margin-top: 12px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 99px; color: var(--text); text-decoration: none; font-size: .9rem; }
+  main { max-width: 480px; padding: 0 20px 72px; }
+  .hero { text-align: center; padding: 28px 20px; margin-top: 24px; }
+  .hero .hi { margin: 0; color: var(--muted); }
+  .hero .what { margin: 4px 0 0; font-weight: 600; font-size: 1.05rem; }
+  .hero .label { margin: 24px 0 0; color: var(--muted); font-size: .9rem; }
+  .big { font-size: 3.4rem; margin: 0; }
+  .pill { display: inline-block; margin-top: 12px; padding: 4px 14px; border-radius: 99px; font-size: .85rem; font-weight: 600; background: rgba(192,196,204,.12); color: var(--silver); }
+  .pill.go { background: rgba(74,222,128,.12); color: var(--green); }
+  .pill.bad { background: rgba(255,90,100,.12); color: var(--gold); }
+  .rows { margin-top: 12px; padding: 4px 20px; }
+  .rows div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .rows div:first-child { border: 0; }
+  .rows span { color: var(--muted); }
+  .rows b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .note { color: var(--muted); font-size: .9rem; text-align: center; margin: 20px 8px 0; }
+  #cancel { width: 100%; margin-top: 20px; padding: 14px; border-color: var(--line); color: var(--muted); border-radius: 12px; }
+  a.primary { display: block; text-align: center; text-decoration: none; background: var(--brand); color: #fff; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 16px; border-radius: 12px; margin-top: 20px; }
+</style>
 </head>
 <body>
-<header><h1>Your <span>turn</span></h1><p><a class="gold" href="/">← Back to salon</a></p></header>
-<main style="max-width:480px">
-  <div class="card" id="card" aria-live="polite">Loading…</div>
+<header><h1>Your <span>turn</span></h1><a href="/">← Back to salon</a></header>
+<main>
+  <div id="card" aria-live="polite"><p class="note">Loading…</p></div>
   <p class="error" id="err" role="alert"></p>
 </main>
 <script src="app.js"></script>
@@ -21,14 +43,25 @@ async function refresh() {
   try {
     const b = await api(path + token);
     const live = ['booked', 'arrived'].includes(b.status);
+    const day = new Date(b.start).toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' });
+    const isToday = day === new Date().toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' });
+    const ahead = b.ahead === 0 ? "You're next" : b.ahead === 1 ? '1 person ahead of you' : `${b.ahead} people ahead of you`;
+    const pill = { booked: ['', 'Booked'], arrived: ['go', "You've arrived"], in_chair: ['go', 'In the chair ✂'], done: ['', 'Done, thank you!'], no_show: ['bad', 'Missed'], cancelled: ['bad', 'Cancelled'] }[b.status];
     $('#card').innerHTML = `
-      <p>${esc(b.name)}, ${esc(b.service)} with <strong>${esc(b.barber)}</strong> ${badge(b.status)}</p>
-      ${live ? `<p class="muted">Your turn at about</p><p class="big">${time(b.estStart)}</p>
-        <div class="stat"><span>People ahead of you</span><b>${b.ahead}</b></div>` : ''}
-      ${b.status === 'in_chair' ? '<p class="big">You are in the chair ✂</p>' : ''}
-      <div class="stat"><span>Booked time</span><b>${time(b.start)}</b></div>
-      <div class="stat"><span>Price</span><b>Rs ${b.price}</b></div>
-      ${live ? `<p class="muted">We hold your turn for ${b.graceMin} minutes after this time. You will get a WhatsApp reminder before your turn.</p><button id="cancel">Cancel booking</button>` : ''}`;
+      <div class="card hero">
+        <p class="hi">Hi ${esc(b.name)}</p>
+        <p class="what">${esc(b.service)} with ${esc(b.barber)}</p>
+        ${live ? `<p class="label">Your turn at about</p><p class="big">${time(b.estStart)}</p>` : ''}
+        ${b.status === 'in_chair' ? '<p class="big" style="font-size:2.4rem;margin-top:16px">Enjoy!</p>' : ''}
+        <span class="pill ${live && b.ahead === 0 ? 'go' : pill[0]}">${live && isToday && b.ahead != null ? ahead : pill[1]}</span>
+      </div>
+      <div class="card rows">
+        <div><span>Day</span><b>${isToday ? 'Today' : day}</b></div>
+        <div><span>Booked time</span><b>${time(b.start)}</b></div>
+        <div><span>Price</span><b>Rs ${b.price.toLocaleString('en-PK')}</b></div>
+      </div>
+      ${live ? `<p class="note">We hold your turn for ${b.graceMin} minutes after your time. This page updates by itself.</p><button id="cancel">Cancel booking</button>`
+        : b.status === 'in_chair' ? '' : '<a class="primary" href="/">Book again</a>'}`;
     if (live) $('#cancel').onclick = cancel;
   } catch (e) {
     $('#card').textContent = e.message;
