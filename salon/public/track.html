@@ -8,9 +8,9 @@
 <link rel="stylesheet" href="turn.css">
 </head>
 <body>
-<header><a class="home" href="/" aria-label="Atif's Hair Studio home"><img class="logo" src="logo.svg" alt="" width="96" height="66"></a><h1>Your <span>turn</span></h1><a href="/">← Back to salon</a></header>
+<header><a class="home" href="/" aria-label="Atif's Hair Studio home"><img class="logo" src="logo.svg" alt="" width="96" height="66"></a><h1 data-t>Your <span>turn</span></h1><a href="/" data-t>← Back to salon</a></header>
 <main>
-  <div id="card" aria-live="polite"><p class="note">Loading…</p></div>
+  <div id="card" aria-live="polite"><p class="note" data-t>Loading…</p></div>
   <p class="error" id="err" role="alert"></p>
 </main>
 <script src="app.js"></script>
@@ -25,23 +25,23 @@ async function refresh() {
     const live = ['booked', 'arrived'].includes(b.status);
     const day = new Date(b.start).toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' });
     const isToday = day === new Date().toLocaleDateString('en-PK', { timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short' });
-    const ahead = b.ahead === 0 ? "You're next" : b.ahead === 1 ? '1 person ahead of you' : `${b.ahead} people ahead of you`;
-    const pill = { booked: ['', 'Booked'], arrived: ['go', "You've arrived"], in_chair: ['go', 'In the chair ✂'], done: ['', 'Done, thank you!'], no_show: ['bad', 'Missed'], cancelled: ['bad', 'Cancelled'] }[b.status];
+    const ahead = b.ahead === 0 ? t("You're next") : b.ahead === 1 ? t('1 person ahead of you') : t('{n} people ahead of you', { n: b.ahead });
+    const pill = { booked: ['', t('Booked')], arrived: ['go', t("You've arrived")], in_chair: ['go', t('In the chair ✂')], done: ['', t('Done, thank you!')], no_show: ['bad', t('Missed')], cancelled: ['bad', t('Cancelled')] }[b.status];
     $('#card').innerHTML = `
       <div class="card hero">
-        <p class="hi">Hi ${esc(b.name)}</p>
-        <p class="what">${esc(b.service)} with ${esc(b.barber)}</p>
-        ${live ? `<p class="label">Your turn at about</p><p class="big">${time(b.estStart)}</p>` : ''}
-        ${b.status === 'in_chair' ? '<p class="big" style="font-size:2.4rem;margin-top:16px">Enjoy!</p>' : ''}
+        <p class="hi">${t('Hi {name}', { name: esc(b.name) })}</p>
+        <p class="what">${t('{service} with {barber}', { service: esc(b.service), barber: esc(b.barber) })}</p>
+        ${live ? `<p class="label">${t('Your turn at about')}</p><p class="big">${time(b.estStart)}</p>` : ''}
+        ${b.status === 'in_chair' ? `<p class="big" style="font-size:2.4rem;margin-top:16px">${t('Enjoy!')}</p>` : ''}
         <span class="pill ${live && b.ahead === 0 ? 'go' : pill[0]}">${live && isToday && b.ahead != null ? ahead : pill[1]}</span>
       </div>
       <div class="card rows">
-        <div><span>Day</span><b>${isToday ? 'Today' : day}</b></div>
-        <div><span>Booked time</span><b>${time(b.start)}</b></div>
-        <div><span>Price</span><b>Rs ${b.price.toLocaleString('en-PK')}</b></div>
+        <div><span>${t('Day')}</span><b>${isToday ? t('Today') : day}</b></div>
+        <div><span>${t('Booked time')}</span><b>${time(b.start)}</b></div>
+        <div><span>${t('Price')}</span><b>Rs ${b.price.toLocaleString('en-PK')}</b></div>
       </div>
-      ${live ? `<p class="note">We hold your turn for ${b.graceMin} minutes after your time. This page updates by itself.</p><button id="cancel">Cancel booking</button>`
-        : b.status === 'in_chair' ? '' : '<a class="primary" href="/">Book again</a>'}`;
+      ${live ? `<p class="note">${t('We hold your turn for {min} minutes after your time. This page updates by itself.', { min: b.graceMin })}</p><button id="cancel">${t('Cancel booking')}</button>`
+        : b.status === 'in_chair' ? '' : `<a class="primary" href="/">${t('Book again')}</a>`}`;
     if (live) $('#cancel').onclick = cancel;
   } catch (e) {
     $('#card').textContent = e.message;
@@ -49,7 +49,7 @@ async function refresh() {
 }
 
 async function cancel() {
-  if (!confirm('Cancel this booking?')) return;
+  if (!confirm(t('Cancel this booking?'))) return;
   try {
     await api(`${path}/cancel${token}`, { method: 'POST' });
     try { localStorage.removeItem('booking'); } catch {}
@@ -57,6 +57,7 @@ async function cancel() {
   } catch (e) { $('#err').textContent = e.message; }
 }
 
+window.onLang = refresh;
 refresh();
 setInterval(refresh, 15000);
 </script>

@@ -52,3 +52,7 @@ button.link { border: 0; padding: 8px 0; margin-top: 8px; text-decoration: under
 #menu td.num { white-space: nowrap; }
 img.logo { display: block; margin: 0 auto 12px; }
 header a.home { display: block; margin: 0 auto; padding: 0; border: 0; }
+
+/* English / Roman Urdu switch, top-right of every page header */
+header { position: relative; }
+.lang { position: absolute; top: 10px; right: 12px; z-index: 2; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--text); font-size: .8rem; font-weight: 600; }

@@ -62,12 +62,12 @@
 </style>
 </head>
 <body>
-<header><h1><img class="logo" src="logo.svg" alt="" width="64" height="44" style="display:inline-block;vertical-align:middle;margin:0 10px 4px 0">Salon <span>dashboard</span></h1></header>
+<header><h1><img class="logo" src="logo.svg" alt="" width="64" height="44" style="display:inline-block;vertical-align:middle;margin:0 10px 4px 0"><i data-t style="font-style:normal">Salon <span>dashboard</span></i></h1></header>
 <main>
   <form class="card" id="login" hidden>
-    <label for="pin" style="margin-top:0">Enter PIN</label>
+    <label for="pin" style="margin-top:0" data-t>Enter PIN</label>
     <input id="pin" type="password" autocomplete="current-password" required>
-    <button class="primary">Open dashboard</button>
+    <button class="primary" data-t>Open dashboard</button>
     <p class="error" id="loginErr" role="alert"></p>
   </form>
 
@@ -77,36 +77,36 @@
         <span class="row datenav" style="gap:8px"><button type="button" id="prev" aria-label="Previous day">‹</button>
         <input id="date" type="date" aria-label="Day">
         <button type="button" id="next" aria-label="Next day">›</button>
-        <button type="button" id="today">Today</button></span>
-        <button type="button" id="reportBtn">📊 Reports</button>
+        <button type="button" id="today" data-t>Today</button></span>
+        <button type="button" id="reportBtn" data-t>📊 Reports</button>
       </div>
-      <div class="row"><button type="button" id="pushbtn" class="off" hidden>📱 Turn on alerts on this device</button><button type="button" id="bell" class="off">🔕 Turn on booking sound</button><button type="button" id="lock" class="quiet">Lock</button></div>
+      <div class="row"><button type="button" id="pushbtn" class="off" hidden>📱 Turn on alerts on this device</button><button type="button" id="bell" class="off">🔕 Turn on booking sound</button><button type="button" id="lock" class="quiet" data-t>Lock</button></div>
     </div>
     <div id="alerts" hidden role="alert"></div>
     <h2 id="dayTitle"></h2>
     <div class="stats" id="stats"></div>
     <section id="report">
       <div class="ctrl">
-        <button type="button" data-r="7">Last 7 days</button>
-        <button type="button" data-r="30">Last 30 days</button>
-        <button type="button" data-r="month">This month</button>
-        <button type="button" data-r="last">Last month</button>
-        <input id="rfrom" type="date" aria-label="From"> <span class="muted">to</span> <input id="rto" type="date" aria-label="To">
-        <button type="button" id="rgo">Show</button>
-        <button type="button" id="rclose" class="quiet">← Back to day view</button>
+        <button type="button" data-r="7" data-t>Last 7 days</button>
+        <button type="button" data-r="30" data-t>Last 30 days</button>
+        <button type="button" data-r="month" data-t>This month</button>
+        <button type="button" data-r="last" data-t>Last month</button>
+        <input id="rfrom" type="date" aria-label="From"> <span class="muted" data-t>to</span> <input id="rto" type="date" aria-label="To">
+        <button type="button" id="rgo" data-t>Show</button>
+        <button type="button" id="rclose" class="quiet" data-t>← Back to day view</button>
       </div>
       <h2 id="rtitle" style="margin:0 0 10px"></h2>
       <div class="stats" id="rstats"></div>
-      <div class="card"><h3>By barber</h3><div class="tbl" id="rbarbers"></div></div>
-      <div class="card"><h3>By day</h3><p class="muted" style="margin:0 0 6px">Tap a date to open that day's bookings.</p><div class="tbl" id="rdays"></div></div>
+      <div class="card"><h3 data-t>By barber</h3><div class="tbl" id="rbarbers"></div></div>
+      <div class="card"><h3 data-t>By day</h3><p class="muted" style="margin:0 0 6px" data-t>Tap a date to open that day's bookings.</p><div class="tbl" id="rdays"></div></div>
     </section>
     <p class="error" id="err" role="alert"></p>
     <div class="grid" id="day"></div>
     <details id="demo" class="past" hidden style="margin-top:32px">
-      <summary>Demo tools</summary>
+      <summary data-t>Demo tools</summary>
       <div class="row" style="margin-top:8px">
-        <button type="button" data-demo="seed">Load sample day</button>
-        <button type="button" data-demo="clear">Clear all bookings</button>
+        <button type="button" data-demo="seed" data-t>Load sample day</button>
+        <button type="button" data-demo="clear" data-t>Clear all bookings</button>
       </div>
     </details>
   </div>
@@ -125,7 +125,7 @@ try { pin = sessionStorage.getItem('pin') || ''; } catch {}
 
 const rs = (n) => `Rs ${n.toLocaleString('en-PK')}`;
 const acts = (x) => `<div class="acts">${(ACTIONS[x.status] || []).map(([a, l, c = '']) =>
-  `<button class="${c}" data-id="${x.id}" data-a="${a}">${l}</button>`).join('')}</div>`;
+  `<button class="${c}" data-id="${x.id}" data-a="${a}">${t(l)}</button>`).join('')}</div>`;
 const item = (x, withActs = true) => {
   const late = x.estStart && x.estStart - x.start > 60000;
   return `<div class="item">
@@ -142,7 +142,7 @@ const fmtDay = (d, year) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-PK
 
 function render(day) {
   const shown = $('#date').value || today, isToday = shown === today;
-  $('#dayTitle').innerHTML = `${isToday ? 'Today' : fmtDay(shown, true)}<small>${isToday ? fmtDay(shown) : shown < today ? 'Past day' : 'Upcoming day'}</small>`;
+  $('#dayTitle').innerHTML = `${isToday ? t('Today') : fmtDay(shown, true)}<small>${isToday ? fmtDay(shown) : shown < today ? t('Past day') : t('Upcoming day')}</small>`;
   const all = day.flatMap((b) => b.bookings);
   const done = all.filter((x) => x.status === 'done');
   $('#stats').innerHTML = [
@@ -150,7 +150,7 @@ function render(day) {
     [done.length, 'Customers done'],
     [all.filter((x) => ACTIVE.includes(x.status)).length, 'Still to come'],
     [all.filter((x) => x.status === 'no_show').length, 'No-shows'],
-  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  ].map(([v, l]) => `<div class="stat"><b>${v}</b><span>${t(l)}</span></div>`).join('');
 
   $('#day').innerHTML = day.map((b) => {
     const chair = b.bookings.find((x) => x.status === 'in_chair');
@@ -158,16 +158,16 @@ function render(day) {
     const past = b.bookings.filter((x) => !ACTIVE.includes(x.status));
     const earned = past.filter((x) => x.status === 'done').reduce((s, x) => s + x.price, 0);
     const state = !isToday ? '' : chair
-      ? `<p class="state busy">Busy · free ≈ ${time(Math.max(Date.now(), (chair.estStart || chair.start) + chair.minutes * 60000))}</p>`
-      : `<p class="state free">Free now${next[0] ? ` · next at ${time(next[0].estStart || next[0].start)}` : ''}</p>`;
+      ? `<p class="state busy">${t('Busy · free ≈ {time}', { time: time(Math.max(Date.now(), (chair.estStart || chair.start) + chair.minutes * 60000)) })}</p>`
+      : `<p class="state free">${next[0] ? t('Free now · next at {time}', { time: time(next[0].estStart || next[0].start) }) : t('Free now')}</p>`;
     return `<section class="card barber">
-      <div class="row" style="justify-content:space-between"><h3>${esc(b.name)}</h3><span class="muted">${past.filter((x) => x.status === 'done').length} done · ${rs(earned)}${isToday ? ' today' : ''}</span></div>
+      <div class="row" style="justify-content:space-between"><h3>${esc(b.name)}</h3><span class="muted">${t(isToday ? '{n} done · {money} today' : '{n} done · {money}', { n: past.filter((x) => x.status === 'done').length, money: rs(earned) })}</span></div>
       ${state}
-      ${chair ? `<div class="sec">In the chair</div><div class="now">${item(chair)}</div>` : ''}
-      <div class="sec">Up next (${next.length})</div>
-      ${next.map((x) => item(x)).join('') || '<p class="empty">No one waiting</p>'}
-      ${past.length ? `<details class="past"><summary>Finished, no-show &amp; cancelled (${past.length})</summary>${past.map((x) => item(x, false)).join('')}</details>` : ''}
-      <p class="muted" style="margin-top:12px">Phone calendar: <a class="gold" href="${esc(`${location.origin}/api/calendar/${b.id}.ics?pin=${encodeURIComponent(pin)}`)}">subscribe (.ics)</a></p>
+      ${chair ? `<div class="sec">${t('In the chair')}</div><div class="now">${item(chair)}</div>` : ''}
+      <div class="sec">${t('Up next ({n})', { n: next.length })}</div>
+      ${next.map((x) => item(x)).join('') || `<p class="empty">${t('No one waiting')}</p>`}
+      ${past.length ? `<details class="past"><summary>${t('Finished, no-show &amp; cancelled ({n})', { n: past.length })}</summary>${past.map((x) => item(x, false)).join('')}</details>` : ''}
+      <p class="muted" style="margin-top:12px">${t('Phone calendar:')} <a class="gold" href="${esc(`${location.origin}/api/calendar/${b.id}.ics?pin=${encodeURIComponent(pin)}`)}">${t('subscribe (.ics)')}</a></p>
     </section>`;
   }).join('');
 }
@@ -189,23 +189,25 @@ function show(on) { $('#app').hidden = !on; $('#login').hidden = on; }
 const shiftDay = (n) => { $('#date').value = addDays($('#date').value || today, n); load(); };
 
 // ---- Reports: totals for any range of days, per barber and per day
+let lastRange = null;
 async function report(from, to) {
+  lastRange = [from, to];
   $('#rfrom').value = from; $('#rto').value = to;
   $('#app').classList.add('rep');
   $('#err').textContent = '';
   try {
     const r = await api(`/api/admin/report?from=${from}&to=${to}`, { headers: { 'x-pin': pin } });
-    const t = r.totals;
+    const tot = r.totals;
     $('#rtitle').textContent = from === to ? fmtDay(from, true) : `${fmtDay(from, true)} – ${fmtDay(to, true)}`;
-    $('#rstats').innerHTML = [[rs(t.earned), 'Earned'], [t.done, 'Customers done'], [t.noShow, 'No-shows'], [t.cancelled, 'Cancelled']]
-      .map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
-    const head = '<tr><th></th><th>Customers</th><th>Earned</th><th>No-shows</th><th>Cancelled</th></tr>';
+    $('#rstats').innerHTML = [[rs(tot.earned), 'Earned'], [tot.done, 'Customers done'], [tot.noShow, 'No-shows'], [tot.cancelled, 'Cancelled']]
+      .map(([v, l]) => `<div class="stat"><b>${v}</b><span>${t(l)}</span></div>`).join('');
+    const head = `<tr><th></th><th>${t('Customers')}</th><th>${t('Earned')}</th><th>${t('No-shows')}</th><th>${t('Cancelled')}</th></tr>`;
     const cells = (x) => `<td>${x.done}</td><td>${rs(x.earned)}</td><td>${x.noShow}</td><td>${x.cancelled}</td>`;
     const bs = [...r.barbers].sort((a, b) => b.earned - a.earned);
-    $('#rbarbers').innerHTML = `<table><thead>${head.replace('<th></th>', '<th>Barber</th>')}</thead><tbody>${bs.map((b) => `<tr><td>${esc(b.name)}</td>${cells(b)}</tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${cells(t)}</tr></tfoot></table>`;
+    $('#rbarbers').innerHTML = `<table><thead>${head.replace('<th></th>', `<th>${t('Barber')}</th>`)}</thead><tbody>${bs.map((b) => `<tr><td>${esc(b.name)}</td>${cells(b)}</tr>`).join('')}</tbody><tfoot><tr><td>${t('Total')}</td>${cells(tot)}</tr></tfoot></table>`;
     $('#rdays').innerHTML = r.days.length
-      ? `<table><thead>${head.replace('<th></th>', '<th>Date</th>')}</thead><tbody>${r.days.map((d) => `<tr><td><a href="#" data-day="${d.date}">${fmtDay(d.date, true)}</a></td>${cells(d)}</tr>`).join('')}</tbody></table>`
-      : '<p class="empty">No bookings in these dates.</p>';
+      ? `<table><thead>${head.replace('<th></th>', `<th>${t('Date')}</th>`)}</thead><tbody>${r.days.map((d) => `<tr><td><a href="#" data-day="${d.date}">${fmtDay(d.date, true)}</a></td>${cells(d)}</tr>`).join('')}</tbody></table>`
+      : `<p class="empty">${t('No bookings in these dates.')}</p>`;
   } catch (e) { $('#err').textContent = e.message; }
 }
 const monthStart = (d) => d.slice(0, 8) + '01';
@@ -218,7 +220,7 @@ $('#report').onclick = (e) => {
   else if (r === 'last') { const end = addDays(monthStart(today), -1); report(monthStart(end), end); }
   else if (d) { e.preventDefault(); $('#app').classList.remove('rep'); $('#date').value = d; load(); window.scrollTo(0, 0); }
 };
-$('#rgo').onclick = () => { const f = $('#rfrom').value, t = $('#rto').value; if (f && t) report(f <= t ? f : t, f <= t ? t : f); };
+$('#rgo').onclick = () => { const f = $('#rfrom').value, to = $('#rto').value; if (f && to) report(f <= to ? f : to, f <= to ? to : f); };
 $('#rclose').onclick = () => { $('#app').classList.remove('rep'); load(); };
 
 $('#login').onsubmit = (e) => {
@@ -236,14 +238,14 @@ $('#date').onchange = load;
 $('#day').onclick = async (e) => {
   const { id, a } = e.target.dataset;
   if (!a) return;
-  if (['no_show', 'cancel'].includes(a) && !confirm(a === 'cancel' ? 'Cancel this booking?' : 'Mark as no-show? The customer gets a WhatsApp.')) return;
+  if (['no_show', 'cancel'].includes(a) && !confirm(t(a === 'cancel' ? 'Cancel this booking?' : 'Mark as no-show? The customer gets a WhatsApp.'))) return;
   e.target.disabled = true;
   try { await api(`/api/admin/bookings/${id}/${a}`, { method: 'POST', headers: { 'x-pin': pin } }); } catch (err) { $('#err').textContent = err.message; }
   load();
 };
 $('#demo').onclick = async (e) => {
   const what = e.target.dataset.demo;
-  if (!what || (what === 'clear' && !confirm('Delete ALL bookings and standby entries? This cannot be undone.'))) return;
+  if (!what || (what === 'clear' && !confirm(t('Delete ALL bookings and standby entries? This cannot be undone.')))) return;
   try { await api(`/api/admin/demo/${what}`, { method: 'POST', headers: { 'x-pin': pin } }); } catch (err) { $('#err').textContent = err.message; }
   load();
 };
@@ -254,7 +256,7 @@ let since = null, unseen = [], ctx = null, again = null, soundWanted = true;
 try { soundWanted = localStorage.getItem('sound') !== 'off'; } catch {}
 const bellLabel = () => {
   const on = soundWanted && ctx && ctx.state === 'running';
-  $('#bell').textContent = on ? '🔔 Booking sound on' : '🔕 Turn on booking sound';
+  $('#bell').textContent = on ? t('🔔 Booking sound on') : t('🔕 Turn on booking sound');
   $('#bell').classList.toggle('off', !on);
 };
 function unlock() {
@@ -264,8 +266,8 @@ function unlock() {
 }
 function chime() {
   if (!ctx || ctx.state !== 'running' || !soundWanted) return;
-  [[880, 0], [660, .35], [880, 1], [660, 1.35]].forEach(([f, t]) => { // ding-dong, twice
-    const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + t;
+  [[880, 0], [660, .35], [880, 1], [660, 1.35]].forEach(([f, dt]) => { // ding-dong, twice
+    const o = ctx.createOscillator(), g = ctx.createGain(), at = ctx.currentTime + dt;
     o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
     g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.6, at + .02); g.gain.exponentialRampToValueAtTime(.0001, at + .32);
     o.start(at); o.stop(at + .35);
@@ -275,9 +277,9 @@ const when = (ms) => `${new Date(ms).toLocaleDateString('en-PK', { timeZone: 'As
 function renderAlerts() {
   $('#alerts').hidden = !unseen.length;
   document.title = unseen.length ? `(${unseen.length}) New booking!` : 'Salon Dashboard';
-  $('#alerts').innerHTML = `<h3>🔔 ${unseen.length === 1 ? 'New booking' : unseen.length + ' new bookings'}</h3><ul>${unseen.map((x) =>
+  $('#alerts').innerHTML = `<h3>🔔 ${unseen.length === 1 ? t('New booking') : t('{n} new bookings', { n: unseen.length })}</h3><ul>${unseen.map((x) =>
     `<li><b>${esc(x.barber)}</b>: ${esc(x.name)} · ${esc(x.service)} · <b>${when(x.start)}</b> · ${rs(x.price)}</li>`).join('')}</ul>
-    <button type="button" id="seen">Got it</button>`;
+    <button type="button" id="seen">${t('Got it')}</button>`;
 }
 async function checkNew() {
   if (!pin) return;
@@ -288,7 +290,7 @@ async function checkNew() {
     since = r.items.at(-1).created_at;
     unseen.push(...r.items);
     renderAlerts(); chime(); load();
-    try { if (Notification.permission === 'granted') r.items.forEach((x) => new Notification(`New booking for ${x.barber}`, { body: `${x.name} · ${x.service} · ${when(x.start)}`, tag: `booking-${x.id}` })); } catch {}
+    try { if (Notification.permission === 'granted') r.items.forEach((x) => new Notification(t('New booking for {barber}', { barber: x.barber }), { body: `${x.name} · ${x.service} · ${when(x.start)}`, tag: `booking-${x.id}` })); } catch {}
     clearInterval(again); again = setInterval(chime, 30000);
   } catch {}
 }
@@ -310,33 +312,39 @@ const pushSub = async () => { const reg = canPush && await navigator.serviceWork
 async function pushLabel() {
   const on = await pushSub().catch(() => null);
   $('#pushbtn').hidden = false;
-  $('#pushbtn').textContent = on ? '📱 Alerts on this device ✓' : '📱 Turn on alerts on this device';
+  $('#pushbtn').textContent = on ? t('📱 Alerts on this device ✓') : t('📱 Turn on alerts on this device');
   $('#pushbtn').classList.toggle('off', !on);
 }
 $('#pushbtn').onclick = async () => {
-  if (!canPush) return alert(isIOS
+  if (!canPush) return alert(t(isIOS
     ? 'On iPhone: tap Share → "Add to Home Screen", open the dashboard from that new icon, then tap this button again. (Needs iOS 16.4 or newer.)'
-    : 'This browser cannot show alerts. Please use Chrome.');
+    : 'This browser cannot show alerts. Please use Chrome.'));
   const hdr = { 'x-pin': pin };
   try {
     const old = await pushSub();
     if (old) {
-      if (!confirm('Turn off booking alerts on this device?')) return;
+      if (!confirm(t('Turn off booking alerts on this device?'))) return;
       await api('/api/admin/push/unsubscribe', { method: 'POST', headers: hdr, body: JSON.stringify({ endpoint: old.endpoint }) });
       await old.unsubscribe();
       return pushLabel();
     }
     const reg = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
-    if ((await Notification.requestPermission()) !== 'granted') return alert('Notifications are blocked. Allow notifications for this site in the browser settings, then try again.');
+    if ((await Notification.requestPermission()) !== 'granted') return alert(t('Notifications are blocked. Allow notifications for this site in the browser settings, then try again.'));
     const { key } = await api('/api/admin/push/key', { headers: hdr });
     const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)) });
     await api('/api/admin/push/subscribe', { method: 'POST', headers: hdr, body: JSON.stringify(sub) });
     await api('/api/admin/push/test', { method: 'POST', headers: hdr });
-  } catch (e) { $('#err').textContent = 'Could not turn on alerts: ' + e.message; }
+  } catch (e) { $('#err').textContent = t('Could not turn on alerts: {msg}', { msg: e.message }); }
   pushLabel();
 };
 if (canPush || isIOS) pushLabel();
+
+window.onLang = () => {
+  bellLabel(); renderAlerts();
+  if (!$('#pushbtn').hidden) pushLabel();
+  if ($('#app').classList.contains('rep') && lastRange) report(...lastRange); else if (!$('#app').hidden) load();
+};
 
 api('/api/menu').then((m) => {
   services = Object.fromEntries(m.services.map((s) => [s.id, s.name]));

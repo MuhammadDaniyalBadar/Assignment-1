@@ -8,9 +8,9 @@
 <link rel="stylesheet" href="turn.css">
 </head>
 <body>
-<header><a class="home" href="/" aria-label="Atif's Hair Studio home"><img class="logo" src="logo.svg" alt="" width="96" height="66"></a><h1>Earlier <span>slot</span></h1><a href="/">← Back to salon</a></header>
+<header><a class="home" href="/" aria-label="Atif's Hair Studio home"><img class="logo" src="logo.svg" alt="" width="96" height="66"></a><h1 data-t>Earlier <span>slot</span></h1><a href="/" data-t>← Back to salon</a></header>
 <main>
-  <div id="card" aria-live="polite"><p class="note">Loading…</p></div>
+  <div id="card" aria-live="polite"><p class="note" data-t>Loading…</p></div>
   <p class="error" id="err" role="alert"></p>
 </main>
 <script src="app.js"></script>
@@ -23,20 +23,20 @@ const token = `?t=${encodeURIComponent(qs.get('t'))}`;
 async function load() {
   try {
     const s = await api(path + token);
-    const msg = (pill, cls, text) => ($('#card').innerHTML = `<div class="card hero"><p class="hi">Hi ${esc(s.name)}</p>
-      <p class="what">${esc(s.service)} with ${esc(s.barber)}</p><span class="pill ${cls}">${pill}</span></div>
-      <p class="note">${text}</p><a class="primary" href="/">Back to salon</a>`);
-    if (s.status !== 'waiting') return msg('Already used', '', 'This offer has already been used. Check your WhatsApp for your booking link.');
-    if (!s.slot) return msg('Slot taken', 'bad', 'Sorry, someone else took that slot. You are still on the standby list and will get another message if a slot opens.');
+    const msg = (pill, cls, text) => ($('#card').innerHTML = `<div class="card hero"><p class="hi">${t('Hi {name}', { name: esc(s.name) })}</p>
+      <p class="what">${t('{service} with {barber}', { service: esc(s.service), barber: esc(s.barber) })}</p><span class="pill ${cls}">${pill}</span></div>
+      <p class="note">${text}</p><a class="primary" href="/">${t('Back to salon')}</a>`);
+    if (s.status !== 'waiting') return msg(t('Already used'), '', t('This offer has already been used. Check your WhatsApp for your booking link.'));
+    if (!s.slot) return msg(t('Slot taken'), 'bad', t('Sorry, someone else took that slot. You are still on the standby list and will get another message if a slot opens.'));
     $('#card').innerHTML = `
       <div class="card hero">
-        <p class="hi">Good news, ${esc(s.name)}!</p>
-        <p class="what">${esc(s.service)} with ${esc(s.barber)}</p>
-        <p class="label">Free slot at</p><p class="big">${time(s.slot)}</p>
+        <p class="hi">${t('Good news, {name}!', { name: esc(s.name) })}</p>
+        <p class="what">${t('{service} with {barber}', { service: esc(s.service), barber: esc(s.barber) })}</p>
+        <p class="label">${t('Free slot at')}</p><p class="big">${time(s.slot)}</p>
         <span class="pill go">${esc(dayLabel(new Date(s.slot).toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })))}</span>
       </div>
-      <button class="primary" id="claim">Book this slot</button>
-      <p class="note">The first person to tap gets it. If you already have a later booking, it will move to this time.</p>`;
+      <button class="primary" id="claim">${t('Book this slot')}</button>
+      <p class="note">${t('The first person to tap gets it. If you already have a later booking, it will move to this time.')}</p>`;
     if (s.slot) $('#claim').onclick = claim;
   } catch (e) { $('#card').innerHTML = `<p class="note">${esc(e.message)}</p>`; }
 }
@@ -49,6 +49,7 @@ async function claim() {
     location.href = `track.html?id=${r.id}&t=${r.token}`;
   } catch (e) { $('#err').textContent = e.message; load(); }
 }
+window.onLang = load;
 load();
 </script>
 </body>

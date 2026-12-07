@@ -27,7 +27,7 @@
   .sign img { display: block; width: 100%; height: auto; }
   /* customer page only: roomy, phone-first */
   body { line-height: 1.6; }
-  header { padding: 32px 20px 24px; }
+  header { padding: 52px 20px 24px; }
   #hours { margin: 8px 0 0; }
   .cta { display: flex; gap: 10px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
   .cta a { display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border-radius: 99px; border: 1px solid var(--line); color: var(--text); text-decoration: none; font-weight: 600; font-size: .95rem; }
@@ -65,11 +65,15 @@
   .item:last-child { margin-bottom: 8px; }
   .item small { display: block; color: var(--muted); font-size: .8rem; }
   .item b { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pill.shut { background: rgba(192,196,204,.12); color: var(--silver); }
+  #shut { max-width: 600px; margin: 0 auto 22px; text-align: left; padding: 16px 18px; border: 1px solid var(--brand); background: #1d0b0e; line-height: 1.5; }
+  #shut b { display: block; color: var(--gold); font-size: 1.05rem; }
   footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 20px 40px; }
 </style>
 </head>
 <body>
 <header>
+  <div class="card" id="shut" hidden role="status"></div>
   <div class="sign">
     <h1 id="salon"><span class="a">Atif's</span><span class="b">Hair Studio</span></h1>
     <p class="c">Be a groomed men</p>
@@ -80,45 +84,64 @@
   <div class="cta" id="cta"></div>
 </header>
 <main>
-  <h2>Who's free now</h2>
-  <p class="sub">Live, updates by itself.</p>
+  <h2 data-t>Who's free now</h2>
+  <p class="sub" data-t>Live, updates by itself.</p>
   <div id="board" aria-live="polite"></div>
 
-  <h2>Book your turn</h2>
-  <p class="sub">Takes 30 seconds. No payment now.</p>
+  <h2 data-t>Book your turn</h2>
+  <p class="sub" data-t>Takes 30 seconds. No payment now.</p>
   <form class="card" id="form">
-    <label for="barber">Barber</label><select id="barber"></select>
-    <label for="service">Service <span id="price" class="gold"></span></label><select id="service"></select>
-    <label for="date">Day</label><select id="date"></select>
-    <label>Pick a time</label>
+    <label for="barber" data-t>Barber</label><select id="barber"></select>
+    <label for="service"><span data-t>Service</span> <span id="price" class="gold"></span></label><select id="service"></select>
+    <label for="date" data-t>Day</label><select id="date"></select>
+    <label data-t>Pick a time</label>
     <div class="slots" id="slots"></div>
     <div class="card alt" id="alt" hidden aria-live="polite"></div>
-    <label for="name">Your name</label><input id="name" autocomplete="name" required maxlength="40">
-    <label for="phone">WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="0300 1234567" required>
+    <label for="name" data-t>Your name</label><input id="name" autocomplete="name" required maxlength="40">
+    <label for="phone" data-t>WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="0300 1234567" required>
     <button class="primary" id="submit" disabled>Choose a time</button>
-    <button type="button" class="link" id="standby">No time suits you? Get an alert if an earlier slot opens</button>
+    <button type="button" class="link" id="standby" data-t>No time suits you? Get an alert if an earlier slot opens</button>
     <p class="error" id="err" role="alert"></p>
     <p class="gold" id="ok" role="status"></p>
   </form>
 
-  <h2>Rate list</h2>
-  <p class="sub">Tap a section to open it.</p>
+  <h2 data-t>Rate list</h2>
+  <p class="sub" data-t>Tap a section to open it.</p>
   <div class="card" id="menu"></div>
 </main>
 <footer id="foot"></footer>
 <script src="app.js"></script>
 <script>
-let menu, picked = null;
+let menu, picked = null, lastStatus = null, lastSlots = null;
+const hhmm = (m) => time(new Date(`2026-01-01T${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00+05:00`));
+// Karachi has no daylight saving, so its clock is always UTC+5.
+// shortcut: uses this phone's clock and the day the page was opened; a page left open past midnight needs a refresh.
+const shop = () => { const m = Math.floor((Date.now() / 6e4 + 300) % 1440); return m >= menu.close ? 'after' : m < menu.open ? 'before' : 'open'; };
+
+function renderShut() {
+  const st = shop(), open = hhmm(menu.open);
+  $('#shut').hidden = st === 'open';
+  $('#shut').innerHTML = st === 'after'
+    ? `<b>${t("We're closed now.")}</b>${t('We open tomorrow at {time}. You can book for tomorrow now.', { time: open })}`
+    : `<b>${t('We open today at {time}.', { time: open })}</b>${t('You can already book your turn for today.')}`;
+}
 
 function renderBoard(status) {
+  lastStatus = status;
+  renderShut();
+  const st = shop(), open = hhmm(menu.open);
   $('#board').innerHTML = status.map((s) => {
     const b = menu.barbers.find((x) => x.id === s.id);
-    const pill = !s.freeIn || s.freeIn <= 0 ? '<span class="pill free">Free now</span>'
-      : `<span class="pill busy">Busy · free in ${mins(s.freeIn)}</span>`;
-    const info = [s.waiting ? `${s.waiting} waiting` : 'No one waiting', s.nextSlot ? `next slot ${time(s.nextSlot)}` : 'fully booked today'].join(' · ');
+    const next = s.nextSlot ? t('next slot {time}', { time: time(s.nextSlot) }) : t('fully booked today');
+    const pill = st === 'after' ? `<span class="pill shut">${t('Closed')}</span>`
+      : st === 'before' ? `<span class="pill shut">${t('Opens at {time}', { time: open })}</span>`
+      : !s.freeIn || s.freeIn <= 0 ? `<span class="pill free">${t('Free now')}</span>`
+      : `<span class="pill busy">${t('Busy · free in {time}', { time: mins(s.freeIn) })}</span>`;
+    const info = st === 'after' ? t('opens tomorrow at {time}', { time: open })
+      : [s.waiting ? t('{n} waiting', { n: s.waiting }) : t('No one waiting'), next].join(' · ');
     return `<div class="card barber ${b.id === 1 ? 'owner' : ''}">
       <div><div class="name">${esc(b.name)}</div><div class="level">${esc(b.level)}</div>${pill}</div>
-      <button type="button" data-pick="${b.id}">Book</button>
+      <button type="button" data-pick="${b.id}">${t('Book')}</button>
       <div class="info">${info}</div>
     </div>`;
   }).join('');
@@ -134,29 +157,37 @@ $('#board').onclick = (e) => {
 async function loadSlots() {
   picked = null;
   updateSubmit();
+  lastSlots = null;
+  drawSlots();
+  lastSlots = await api(`/api/slots?barber=${$('#barber').value}&service=${$('#service').value}&date=${$('#date').value}`);
+  drawSlots();
+}
+
+function drawSlots() {
   const svc = menu.services.find((s) => s.id === $('#service').value);
-  $('#price').textContent = `Rs ${svc.prices[$('#barber').value]}${svc.max ? `–${svc.max}` : ''} · about ${svc.minutes} min`;
-  const { slots, alt } = await api(`/api/slots?barber=${$('#barber').value}&service=${svc.id}&date=${$('#date').value}`);
+  $('#price').textContent = t('Rs {price} · about {min} min', { price: `${svc.prices[$('#barber').value]}${svc.max ? `–${svc.max}` : ''}`, min: svc.minutes });
+  if (!lastSlots) return;
+  const { slots, alt } = lastSlots;
   const chosen = menu.barbers.find((b) => b.id === Number($('#barber').value));
   $('#alt').hidden = !alt;
-  if (alt) $('#alt').innerHTML = `${esc(chosen.name)} ${slots.length ? `is next free at ${time(slots[0])}` : 'is fully booked this day'}.
-    <strong>${esc(alt.name)}</strong> (${esc(alt.level)}) is free at <strong>${time(alt.at)}</strong> for Rs ${alt.price}.
-    <button type="button" data-switch="${alt.barberId}">Book ${esc(alt.name)} instead</button>`;
+  if (alt) $('#alt').innerHTML = `${slots.length ? t('{name} is next free at {time}.', { name: esc(chosen.name), time: time(slots[0]) }) : t('{name} is fully booked this day.', { name: esc(chosen.name) })}
+    ${t('<strong>{name}</strong> ({level}) is free at <strong>{time}</strong> for Rs {price}.', { name: esc(alt.name), level: esc(alt.level), time: time(alt.at), price: alt.price })}
+    <button type="button" data-switch="${alt.barberId}">${t('Book {name} instead', { name: esc(alt.name) })}</button>`;
   $('#slots').innerHTML = slots.length
-    ? slots.map((t) => `<button type="button" aria-pressed="false" data-t="${t}">${time(t)}</button>`).join('')
-    : '<span class="muted">No free time on this day. Try another day or barber.</span>';
+    ? slots.map((x) => `<button type="button" aria-pressed="${x === picked}" data-time="${x}">${time(x)}</button>`).join('')
+    : `<span class="muted">${t('No free time on this day. Try another day or barber.')}</span>`;
 }
 
 function updateSubmit() {
   $('#submit').disabled = !picked;
-  $('#submit').textContent = picked ? `Book ${time(picked)}` : 'Choose a time';
+  $('#submit').textContent = picked ? t('Book {time}', { time: time(picked) }) : t('Choose a time');
 }
 
 $('#slots').onclick = (e) => {
-  const t = e.target.dataset.t;
-  if (!t) return;
+  const x = e.target.closest("button")?.dataset.time;
+  if (!x) return;
   $('#slots').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === e.target));
-  picked = Number(t);
+  picked = Number(x);
   updateSubmit();
 };
 
@@ -172,7 +203,7 @@ $('#standby').onclick = async () => {
     await api('/api/standby', { method: 'POST', body: JSON.stringify({
       barberId: Number($('#barber').value), serviceId: $('#service').value, date: $('#date').value,
       name: $('#name').value, phone: $('#phone').value }) });
-    $('#ok').textContent = 'You are on the standby list. We will WhatsApp you if an earlier slot opens.';
+    $('#ok').textContent = t('You are on the standby list. We will WhatsApp you if an earlier slot opens.');
   } catch (err) { $('#err').textContent = err.message; }
 };
 
@@ -192,29 +223,40 @@ $('#form').onsubmit = async (e) => {
   }
 };
 
+// text that depends on the language (the rest is redrawn by renderBoard / drawSlots)
+function renderText() {
+  $('#hours').textContent = t('Open daily {open} – {close}', { open: hhmm(menu.open), close: hhmm(menu.close) });
+  const tel = esc(menu.phone.replace(/\D/g, ''));
+  $('#cta').innerHTML = `<a href="mine.html">${t('My bookings')}</a><a class="hot" href="tel:${tel}">${t('Call {phone}', { phone: esc(menu.phone) })}</a>`;
+  $('#foot').innerHTML = `${t('We hold your turn for {min} minutes after your time.', { min: menu.graceMin })}<br>${t('Landline {phone}', { phone: esc(menu.landline) })}`;
+  const n = (x) => x.toLocaleString('en-PK');
+  const row = (s) => `<div class="item"><span>${esc(s.name)}${s.atif ? `<small>${t('With Atif: Rs {price}', { price: n(s.atif) })}</small>` : ''}</span>
+    <b>Rs ${n(s.price)}${s.max ? `–${n(s.max)}` : ''}</b></div>`;
+  const open = [...$('#menu').querySelectorAll('details')].map((d) => d.open);
+  $('#menu').innerHTML = cats().map((c, i) => `<details${(open.length ? open[i] : i === 0) ? ' open' : ''}><summary><strong>${esc(c)}</strong></summary>${
+    menu.services.filter((s) => s.cat === c).map(row).join('')}</details>`).join('');
+  const chosen = $('#date').value;
+  $('#date').innerHTML = [...Array(7)].map((_, i) => {
+    const d = new Date(Date.parse(menu.today + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10);
+    return `<option value="${d}">${i === 0 ? t('Today') : i === 1 ? t('Tomorrow') : dayLabel(d)}</option>`;
+  }).join('');
+  if (chosen) $('#date').value = chosen;
+}
+const cats = () => [...new Set(menu.services.map((s) => s.cat))];
+
+window.onLang = () => { renderText(); if (lastStatus) renderBoard(lastStatus); drawSlots(); updateSubmit(); };
+
 (async () => {
   menu = await api('/api/menu');
   document.title = menu.salonName;
   $('#standby').hidden = !menu.whatsapp; // standby alerts only arrive by WhatsApp
-  const hhmm = (m) => time(new Date(`2026-01-01T${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00+05:00`));
-  $('#hours').textContent = `Open daily ${hhmm(menu.open)} – ${hhmm(menu.close)}`;
-  const tel = esc(menu.phone.replace(/\D/g, ''));
-  $('#cta').innerHTML = `<a href="mine.html">My bookings</a><a class="hot" href="tel:${tel}">Call ${esc(menu.phone)}</a>`;
-  $('#foot').innerHTML = `We hold your turn for ${menu.graceMin} minutes after your time.<br>Landline ${esc(menu.landline)}`;
-  const cats = [...new Set(menu.services.map((s) => s.cat))];
-  const n = (x) => x.toLocaleString('en-PK');
-  const row = (s) => `<div class="item"><span>${esc(s.name)}${s.atif ? `<small>With Atif: Rs ${n(s.atif)}</small>` : ''}</span>
-    <b>Rs ${n(s.price)}${s.max ? `–${n(s.max)}` : ''}</b></div>`;
-  $('#menu').innerHTML = cats.map((c, i) => `<details${i === 0 ? ' open' : ''}><summary><strong>${esc(c)}</strong></summary>${
-    menu.services.filter((s) => s.cat === c).map(row).join('')}</details>`).join('');
+  renderText();
+  if (shop() === 'after') $('#date').selectedIndex = 1; // closed for today: start on tomorrow
+  renderShut();
   $('#barber').innerHTML = menu.barbers.map((b) => `<option value="${b.id}">${esc(b.name)} – ${esc(b.level)}</option>`).join('');
-  $('#service').innerHTML = cats.map((c) => {
+  $('#service').innerHTML = cats().map((c) => {
     const opts = menu.services.filter((s) => s.cat === c && s.book !== false);
     return opts.length ? `<optgroup label="${esc(c)}">${opts.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>` : '';
-  }).join('');
-  $('#date').innerHTML = [...Array(7)].map((_, i) => {
-    const d = new Date(Date.parse(menu.today + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10);
-    return `<option value="${d}">${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayLabel(d)}</option>`;
   }).join('');
   ['#barber', '#service', '#date'].forEach((s) => ($(s).onchange = loadSlots));
   const pre = new URLSearchParams(location.search); // rebooking links: /?barber=1&service=cut

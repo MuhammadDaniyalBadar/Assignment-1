@@ -249,3 +249,34 @@ test('reports: per-day and per-barber totals count only finished bookings', () =
   assert.deepStrictEqual([by[1], by[2], by[3]], [[2, 2000, 0, 0], [1, 400, 1, 0], [0, 0, 0, 1]]);
   assert.strictEqual(report('2026-03-03', '2026-03-03').totals.earned, 1500);
 });
+
+test('roman urdu: every on-screen phrase has a translation with the same {placeholders}', () => {
+  const fs = require('node:fs');
+  const app = fs.readFileSync(__dirname + '/public/app.js', 'utf8');
+  const UR = new Function(app.slice(app.indexOf('const UR = {')).replace('const UR =', 'return'))();
+  const html = ['index', 'track', 'standby', 'mine', 'admin'].map((f) => fs.readFileSync(`${__dirname}/public/${f}.html`, 'utf8')).join('\n') + app;
+  const keys = new Set();
+  // t('…') / t("…") calls, including t(cond ? 'a' : 'b')
+  for (const m of html.matchAll(/\bt\(([^()]*?(?:\([^()]*\)[^()]*?)*)\)/g)) for (const q of m[1].matchAll(/'((?:[^'\\]|\\.)*)'|"([^"]*)"/g)) keys.add(q[1] ?? q[2]);
+  // static text marked data-t, and the labels passed through t() from arrays
+  for (const m of html.matchAll(/<(\w+)[^>]*\sdata-t(?:\s[^>]*)?>([\s\S]*?)<\/\1>/g)) keys.add(m[2].trim());
+  ['Start', 'Arrived', 'No-show', 'Cancel', 'Done', 'Earned', 'Customers done', 'Still to come', 'No-shows', 'Cancelled', 'Booked', "You've arrived", 'In the chair', 'Missed', 'Visited', 'In chair'].forEach((k) => keys.add(k));
+  const ignore = new Set(['cancel', 'ur', 'en', 'Roman Urdu', 'English', 'Switch to Roman Urdu', 'Switch to English', 'lang', 'Something went wrong']);
+  const holes = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+  const missing = [...keys].filter((k) => k && !ignore.has(k) && !k.startsWith('#') && /[A-Za-z]{2}/.test(k) && !(k in UR));
+  assert.deepStrictEqual(missing, []);
+  for (const [en, ur] of Object.entries(UR)) assert.strictEqual(holes(ur), holes(en), `placeholders differ: ${en}`);
+  // every message the server can send has a translation
+  const server = fs.readFileSync(__dirname + '/server.js', 'utf8');
+  const errs = [...server.matchAll(/error: '([^']+)'/g)].map((m) => m[1]).filter((e) => !/^(bad barber|forbidden|not found|Bad subscription|Demo tools)/.test(e));
+  assert.deepStrictEqual(errs.filter((e) => !(e in UR)), []);
+});
+
+test('page scripts parse (catches quoting slips in the HTML pages)', () => {
+  const fs = require('node:fs');
+  for (const f of ['index', 'track', 'standby', 'mine', 'admin']) {
+    const s = fs.readFileSync(`${__dirname}/public/${f}.html`, 'utf8');
+    assert.doesNotThrow(() => new Function([...s.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n')), f);
+  }
+  assert.doesNotThrow(() => new Function(fs.readFileSync(`${__dirname}/public/app.js`, 'utf8')));
+});
