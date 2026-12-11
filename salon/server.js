@@ -31,7 +31,7 @@ if (!db.prepare('PRAGMA table_info(bookings)').all().some((c) => c.name === 'nud
 
 const ACTIVE = `status IN ('booked','arrived','in_chair')`;
 const barberById = (id) => C.config.barbers.find((b) => b.id === Number(id));
-const serviceById = (id) => C.config.services.find((s) => s.id === id);
+const serviceById = (id) => C.combine(id);
 // bookings made before a menu change keep working (name shown as-is); bookable() is what customers may pick now
 const serviceOf = (id) => serviceById(id) || { id, name: id, minutes: 30, price: 0 };
 const bookable = (id) => { const s = serviceById(id); return s && s.book !== false ? s : undefined; };
@@ -366,7 +366,7 @@ async function handle(req, res) {
 
   if (p === '/api/menu') {
     return send(res, 200, {
-      salonName: C.config.salonName, whatsapp: Boolean(process.env.WA_TOKEN && process.env.WA_PHONE_ID), phone: C.config.phone, landline: C.config.landline, demo: DEMO_MODE, open: C.config.open, close: C.config.close, graceMin: C.GRACE_MIN, today: C.dateOf(Date.now()),
+      salonName: C.config.salonName, whatsapp: Boolean(process.env.WA_TOKEN && process.env.WA_PHONE_ID), phone: C.config.phone, landline: C.config.landline, demo: DEMO_MODE, open: C.config.open, close: C.config.close, graceMin: C.GRACE_MIN, today: C.dateOf(Date.now()), solo: C.SOLO, maxServices: C.MAX_SERVICES,
       barbers: C.config.barbers.map(({ id, name, level }) => ({ id, name, level })),
       services: C.config.services.map((s) => ({ ...s, prices: Object.fromEntries(C.config.barbers.map((b) => [b.id, C.price(s, b)])) })),
     });

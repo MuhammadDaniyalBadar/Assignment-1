@@ -154,6 +154,25 @@ test('multi-day wedding packages are on the menu but cannot be booked as a slot'
   assert.strictEqual(code, 400);
 });
 
+test('several services in one booking: prices and minutes add up, deals and packages go alone', () => {
+  const combo = C.combine('cut,beard');
+  assert.strictEqual(combo.name, 'Hair Cut + Beard');
+  assert.strictEqual(combo.minutes, 45);
+  assert.strictEqual(C.price(combo, C.config.barbers[1]), 650); // 400 + 250
+  assert.strictEqual(C.price(combo, C.config.barbers[0]), 800); // Atif: 500 + 300
+  assert.strictEqual(C.price(C.combine('cut,face_massage'), C.config.barbers[0]), 800); // Atif rate only where he has one
+  assert.strictEqual(C.combine('cut,keratin').max, 8400);
+  for (const bad of ['deal,beard', 'cut,deal', 'cut,pkg_gentleman', 'cut,cut', 'cut,nope', 'cut,beard,shave,style_dryer,protein,facial'])
+    assert.strictEqual(C.combine(bad), undefined, bad);
+  assert.strictEqual(C.combine('deal').id, 'deal');
+  const { createBooking } = require('./server');
+  const { db } = require('./server');
+  const [code, { id }] = createBooking({ barberId: 2, serviceId: 'cut,beard', start: at(14), name: 'Ali', phone: '03005550001' }, at(12));
+  assert.strictEqual(code, 201);
+  assert.deepStrictEqual({ ...db.prepare('SELECT price, minutes FROM bookings WHERE id=?').get(id) }, { price: 650, minutes: 45 });
+  assert.strictEqual(createBooking({ barberId: 2, serviceId: 'deal,beard', start: at(16), name: 'Ali', phone: '03005550002' }, at(12))[0], 400);
+});
+
 test('my bookings: needs number + booked name, view-only, throttled', async () => {
   process.env.DB_FILE = ':memory:';
   const { createBooking, lookupBookings } = require('./server');

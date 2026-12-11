@@ -49,6 +49,11 @@
   #form label:first-child { margin-top: 0; }
   #form input, #form select { padding: 14px; font-size: 1rem; border-radius: 10px; }
   #price { display: block; font-weight: 500; font-size: .9rem; }
+  #services { display: grid; gap: 8px; }
+  #services .more { display: flex; gap: 8px; }
+  #services .more select { flex: 1; }
+  #services .more button { padding: 0 14px; border-radius: 10px; border-color: var(--line); }
+  #addSvc { margin-top: 8px; text-align: left; color: var(--gold); }
   .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
   .slots button { padding: 12px 4px; border-color: var(--line); border-radius: 10px; }
   .slots .muted { grid-column: 1 / -1; }
@@ -92,7 +97,8 @@
   <p class="sub" data-t>Takes 30 seconds. No payment now.</p>
   <form class="card" id="form">
     <label for="barber" data-t>Barber</label><select id="barber"></select>
-    <label for="service"><span data-t>Service</span> <span id="price" class="gold"></span></label><select id="service"></select>
+    <label for="service"><span data-t>Service</span> <span id="price" class="gold"></span></label><div id="services"><select id="service"></select></div>
+    <button type="button" class="link" id="addSvc" data-t>+ Add another service</button>
     <label for="date" data-t>Day</label><select id="date"></select>
     <label data-t>Pick a time</label>
     <div class="slots" id="slots"></div>
@@ -159,13 +165,14 @@ async function loadSlots() {
   updateSubmit();
   lastSlots = null;
   drawSlots();
-  lastSlots = await api(`/api/slots?barber=${$('#barber').value}&service=${$('#service').value}&date=${$('#date').value}`);
+  lastSlots = await api(`/api/slots?barber=${$('#barber').value}&service=${serviceId()}&date=${$('#date').value}`);
   drawSlots();
 }
 
 function drawSlots() {
-  const svc = menu.services.find((s) => s.id === $('#service').value);
-  $('#price').textContent = t('Rs {price} · about {min} min', { price: `${svc.prices[$('#barber').value]}${svc.max ? `–${svc.max}` : ''}`, min: svc.minutes });
+  const svcs = svcIds().map(svc), b = $('#barber').value, sum = (f) => svcs.reduce((a, s) => a + f(s), 0);
+  const max = svcs.some((s) => s.max) && sum((s) => s.max || s.prices[b]);
+  $('#price').textContent = t(svcs.length > 1 ? 'Total Rs {price} · about {min} min' : 'Rs {price} · about {min} min', { price: `${sum((s) => s.prices[b])}${max ? `–${max}` : ''}`, min: sum((s) => s.minutes) });
   if (!lastSlots) return;
   const { slots, alt } = lastSlots;
   const chosen = menu.barbers.find((b) => b.id === Number($('#barber').value));
@@ -201,7 +208,7 @@ $('#standby').onclick = async () => {
   $('#err').textContent = $('#ok').textContent = '';
   try {
     await api('/api/standby', { method: 'POST', body: JSON.stringify({
-      barberId: Number($('#barber').value), serviceId: $('#service').value, date: $('#date').value,
+      barberId: Number($('#barber').value), serviceId: serviceId(), date: $('#date').value,
       name: $('#name').value, phone: $('#phone').value }) });
     $('#ok').textContent = t('You are on the standby list. We will WhatsApp you if an earlier slot opens.');
   } catch (err) { $('#err').textContent = err.message; }
@@ -213,7 +220,7 @@ $('#form').onsubmit = async (e) => {
   $('#submit').disabled = true;
   try {
     const r = await api('/api/bookings', { method: 'POST', body: JSON.stringify({
-      barberId: Number($('#barber').value), serviceId: $('#service').value, start: picked,
+      barberId: Number($('#barber').value), serviceId: serviceId(), start: picked,
       name: $('#name').value, phone: $('#phone').value }) });
     try { localStorage.setItem('booking', JSON.stringify(r)); } catch {}
     location.href = `track.html?id=${r.id}&t=${r.token}`;
@@ -244,6 +251,32 @@ function renderText() {
 }
 const cats = () => [...new Set(menu.services.map((s) => s.cat))];
 
+// Several services in one booking ('cut,beard'); deals and packages already bundle services, so they go alone.
+const svc = (id) => menu.services.find((s) => s.id === id);
+const svcIds = () => [...document.querySelectorAll('#services select')].map((s) => s.value);
+const serviceId = () => svcIds().join(',');
+const svcOptions = (extra) => cats().map((c) => {
+  const opts = menu.services.filter((s) => s.cat === c && s.book !== false && !(extra && menu.solo.includes(c)));
+  return opts.length ? `<optgroup label="${esc(c)}">${opts.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>` : '';
+}).join('');
+function addService(id) {
+  const row = document.createElement('div');
+  row.className = 'more';
+  row.innerHTML = `<select aria-label="${t('Another service')}">${svcOptions(true)}</select><button type="button" aria-label="${t('Remove')}">✕</button>`;
+  $('#services').append(row);
+  const sel = row.querySelector('select');
+  sel.value = id || [...sel.options].find((o) => !svcIds().includes(o.value))?.value;
+}
+function syncServices() {
+  if (menu.solo.includes(svc($('#service').value).cat)) $('#services').querySelectorAll('.more').forEach((r) => r.remove());
+  const ids = svcIds(); // grey out what another row already has
+  $('#services').querySelectorAll('select').forEach((sel) => [...sel.options].forEach((o) => (o.disabled = o.value !== sel.value && ids.includes(o.value))));
+  $('#addSvc').hidden = menu.solo.includes(svc(ids[0]).cat) || ids.length >= menu.maxServices;
+}
+$('#services').onchange = () => { syncServices(); loadSlots(); };
+$('#services').onclick = (e) => { if (e.target.closest('.more button')) { e.target.closest('.more').remove(); syncServices(); loadSlots(); } };
+$('#addSvc').onclick = () => { addService(); syncServices(); loadSlots(); };
+
 window.onLang = () => { renderText(); if (lastStatus) renderBoard(lastStatus); drawSlots(); updateSubmit(); };
 
 (async () => {
@@ -254,14 +287,16 @@ window.onLang = () => { renderText(); if (lastStatus) renderBoard(lastStatus); d
   if (shop() === 'after') $('#date').selectedIndex = 1; // closed for today: start on tomorrow
   renderShut();
   $('#barber').innerHTML = menu.barbers.map((b) => `<option value="${b.id}">${esc(b.name)} – ${esc(b.level)}</option>`).join('');
-  $('#service').innerHTML = cats().map((c) => {
-    const opts = menu.services.filter((s) => s.cat === c && s.book !== false);
-    return opts.length ? `<optgroup label="${esc(c)}">${opts.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</optgroup>` : '';
-  }).join('');
-  ['#barber', '#service', '#date'].forEach((s) => ($(s).onchange = loadSlots));
-  const pre = new URLSearchParams(location.search); // rebooking links: /?barber=1&service=cut
+  $('#service').innerHTML = svcOptions(false);
+  ['#barber', '#date'].forEach((s) => ($(s).onchange = loadSlots));
+  const pre = new URLSearchParams(location.search); // rebooking links: /?barber=1&service=cut,beard
   if (menu.barbers.some((b) => b.id === Number(pre.get('barber')))) $('#barber').value = pre.get('barber');
-  if (menu.services.some((s) => s.id === pre.get('service'))) $('#service').value = pre.get('service');
+  const [first, ...more] = (pre.get('service') || '').split(',');
+  if (svc(first)?.book !== false && svc(first)) {
+    $('#service').value = first;
+    if (!menu.solo.includes(svc(first).cat)) more.filter((id, i) => id !== first && more.indexOf(id) === i && svc(id) && !menu.solo.includes(svc(id).cat)).forEach(addService);
+  }
+  syncServices();
   if (pre.has('barber')) $('#form').scrollIntoView();
   const refresh = async () => renderBoard(await api('/api/status'));
   refresh();

@@ -131,7 +131,7 @@ const item = (x, withActs = true) => {
   return `<div class="item">
     <div class="t">${time(x.start)}${late ? `<small>≈ ${time(x.estStart)}</small>` : ''}</div>
     <div class="who"><b>${esc(x.name)}</b> ${x.status === 'arrived' || !withActs ? badge(x.status) : ''}<br>
-      <small>${esc(services[x.service_id] || x.service_id)} · ${rs(x.price)}</small> ·
+      <small>${esc(x.service_id.split(',').map((id) => services[id] || id).join(' + '))} · ${rs(x.price)}</small> ·
       <a href="https://wa.me/${x.phone}" target="_blank" rel="noopener">WhatsApp</a></div>
     ${withActs ? acts(x) : ''}
   </div>`;

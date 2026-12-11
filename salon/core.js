@@ -79,6 +79,25 @@ const config = {
 // Atif charges more only where the rate list says so (hair cut, beard); everything else is one price.
 const price = (service, barber) => (barber.owner && service.atif) || service.price;
 
+// Deals and packages already bundle several services, so they are booked on their own.
+const SOLO = ['Deal', 'Packages'];
+const MAX_SERVICES = 5;
+// 'cut,beard' -> one service with the names joined and minutes and prices added; undefined if not allowed
+const combine = (ids) => {
+  const list = String(ids).split(',');
+  const parts = list.map((id) => config.services.find((s) => s.id === id));
+  if (parts.some((s) => !s) || new Set(list).size !== list.length || list.length > MAX_SERVICES) return undefined;
+  if (parts.length === 1) return parts[0];
+  if (parts.some((s) => SOLO.includes(s.cat) || s.book === false)) return undefined;
+  const sum = (f) => parts.reduce((a, s) => a + f(s), 0);
+  return {
+    cat: 'Combo', id: list.join(','), name: parts.map((s) => s.name).join(' + '),
+    minutes: sum((s) => s.minutes), price: sum((s) => s.price),
+    ...(parts.some((s) => s.atif) && { atif: sum((s) => s.atif || s.price) }),
+    ...(parts.some((s) => s.max) && { max: sum((s) => s.max || s.price) }),
+  };
+};
+
 // "YYYY-MM-DD" in salon time -> epoch ms of that day's midnight
 const dayStart = (date) => {
   const [y, m, d] = date.split('-').map(Number);
@@ -149,4 +168,4 @@ function alternative(firsts, chosenId, minGainMin = 30) {
   return best && (!mine || best.at <= mine - minGainMin * MIN) ? best : null;
 }
 
-module.exports = { MIN, GRACE_MIN, config, alternative, price, dayStart, dateOf, normalizePhone, estimate, noShows, freeIn, slots };
+module.exports = { MIN, GRACE_MIN, config, alternative, price, combine, SOLO, MAX_SERVICES, dayStart, dateOf, normalizePhone, estimate, noShows, freeIn, slots };
