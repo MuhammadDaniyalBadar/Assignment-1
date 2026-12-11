@@ -23,6 +23,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS bookings (
   CREATE TABLE IF NOT EXISTS standby (
   id INTEGER PRIMARY KEY, token TEXT NOT NULL, barber_id INTEGER NOT NULL, service_id TEXT NOT NULL, date TEXT NOT NULL,
   name TEXT NOT NULL, phone TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', best INTEGER, created_at INTEGER NOT NULL);`);
+db.exec('CREATE TABLE IF NOT EXISTS days_off (barber_id INTEGER NOT NULL, date TEXT NOT NULL, PRIMARY KEY (barber_id, date))');
 db.exec('CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL)');
 const PUSH_KEYS = push.keys(db);
 // added after first release: databases created earlier lack this column
@@ -45,6 +46,10 @@ function timeline(barberId, date, now = Date.now()) {
     .all(barberId, from, from + 24 * 60 * C.MIN);
   return C.estimate(rows, now);
 }
+// A barber marked off for a day (dashboard) has no bookable time that day.
+const isOff = (barberId, date) => Boolean(db.prepare('SELECT 1 FROM days_off WHERE barber_id=? AND date=?').get(Number(barberId), date));
+const openSlots = (barberId, date, minutes, now = Date.now(), est = timeline(barberId, date, now)) =>
+  isOff(barberId, date) ? [] : C.slots(est, date, minutes, now);
 
 // WhatsApp Cloud API. Messages outside a 24h customer window must use an approved template in production.
 const DEMO_MODE = process.env.DEMO_MODE === '1';
@@ -94,7 +99,7 @@ const DAY = 24 * 60 * C.MIN;
 const activeOn = (phone, date) =>
   db.prepare(`SELECT * FROM bookings WHERE phone=? AND start>=? AND start<? AND ${ACTIVE}`).get(phone, C.dayStart(date), C.dayStart(date) + DAY);
 const firstSlot = (barberId, serviceId, date, now = Date.now()) =>
-  C.slots(timeline(barberId, date, now), date, serviceOf(serviceId).minutes, now)[0];
+  openSlots(barberId, date, serviceOf(serviceId).minutes, now)[0];
 
 // A booking was freed (cancel, no-show, finished early): offer the new earliest slot to that barber's standby list.
 // "best" = the earliest time each person already had, so they only hear about slots that are actually earlier.
@@ -162,7 +167,8 @@ function publicStatus(date, now = Date.now()) {
       waiting: est.filter((b) => b.status !== 'in_chair' && b.estStart <= now + 60 * C.MIN).length,
       bookedToday: est.length,
       freeIn: isToday ? C.freeIn(est, now) : null,
-      nextSlot: C.slots(est, date, 30, now)[0] || null,
+      nextSlot: openSlots(barber.id, date, 30, now, est)[0] || null,
+      off: isOff(barber.id, date),
       // first name initial only: customers see the queue, not each other's details
       queue: est.map((b) => ({ who: b.name[0].toUpperCase() + '.', status: b.status, at: b.estStart, end: b.estEnd })),
     };
@@ -221,7 +227,7 @@ function createBooking(body, now = Date.now()) {
   if (error) return [400, { error }];
   const start = Number(body.start);
   const date = C.dateOf(start);
-  if (!C.slots(timeline(barber.id, date, now), date, service.minutes, now).includes(start))
+  if (!openSlots(barber.id, date, service.minutes, now).includes(start))
     return [409, { error: 'That slot was just taken. Please pick another.' }];
   if (activeOn(phone, date)) return [409, { error: 'You already have a booking that day. Cancel it first to rebook.' }];
 
@@ -305,6 +311,29 @@ const ADMIN_ACTIONS = {
   cancel: [`'booked','arrived'`, `status='cancelled'`],
 };
 
+// Dashboard: mark a barber off (or back on) for today or a later day. Their bookings that day are only
+// cancelled when the counter presses "Cancel and WhatsApp" (cancel: true), so a mis-tap loses nothing.
+function setOff({ barberId, date, off, cancel }, now = Date.now()) {
+  const barber = barberById(barberId);
+  if (!barber || !validDate(date)) return [400, { error: 'Choose a barber and a day.' }];
+  if (date < C.dateOf(now)) return [400, { error: 'Past days cannot be changed.' }];
+  if (off === false) {
+    db.prepare('DELETE FROM days_off WHERE barber_id=? AND date=?').run(barber.id, date);
+    return [200, { ok: true }];
+  }
+  db.prepare('INSERT OR IGNORE INTO days_off (barber_id, date) VALUES (?,?)').run(barber.id, date);
+  if (!cancel) return [200, { ok: true }];
+  const rows = db.prepare(`SELECT * FROM bookings WHERE barber_id=? AND start>=? AND start<? AND status IN ('booked','arrived')`)
+    .all(barber.id, C.dayStart(date), C.dayStart(date) + DAY);
+  for (const b of rows) {
+    db.prepare(`UPDATE bookings SET status='cancelled' WHERE id=?`).run(b.id);
+    const link = `${BASE_URL}/?service=${b.service_id}`;
+    whatsapp(b.phone, `Assalam o Alaikum ${b.name}, sorry: ${barber.name} is not available on ${fmtDay(b.start)}, so your ${serviceOf(b.service_id).name} booking has been cancelled. Please book another barber or day here: ${link}`,
+      ['barber_off', [b.name, barber.name, fmtDay(b.start), serviceOf(b.service_id).name, link]]);
+  }
+  return [200, { ok: true, cancelled: rows.length }];
+}
+
 function ics(barberId) {
   const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   const esc = (s) => String(s).replace(/[\\;,]/g, (c) => '\\' + c);
@@ -378,7 +407,8 @@ async function handle(req, res) {
     const firsts = Object.fromEntries(C.config.barbers.map((b) => [b.id, firstSlot(b.id, service.id, date)]));
     const alt = C.alternative(firsts, barber.id);
     return send(res, 200, {
-      slots: C.slots(timeline(barber.id, date), date, service.minutes, Date.now()),
+      slots: openSlots(barber.id, date, service.minutes),
+      off: isOff(barber.id, date),
       alt: alt && { ...alt, name: barberById(alt.barberId).name, level: barberById(alt.barberId).level, price: C.price(service, barberById(alt.barberId)) },
     });
   }
@@ -460,8 +490,12 @@ async function handle(req, res) {
         const from = C.dayStart(date);
         const est = new Map(timeline(barber.id, date).map((b) => [b.id, b]));
         const all = db.prepare('SELECT * FROM bookings WHERE barber_id=? AND start>=? AND start<? ORDER BY start').all(barber.id, from, from + 24 * 60 * C.MIN);
-        return { id: barber.id, name: barber.name, bookings: all.map(({ token, ...b }) => ({ ...b, estStart: est.get(b.id)?.estStart ?? null })) };
+        return { id: barber.id, name: barber.name, off: isOff(barber.id, date), bookings: all.map(({ token, ...b }) => ({ ...b, estStart: est.get(b.id)?.estStart ?? null })) };
       }));
+    }
+    if (p === '/api/admin/off' && req.method === 'POST') {
+      const [code, body] = setOff(await readJson(req));
+      return send(res, code, body);
     }
     if ((m = p.match(/^\/api\/admin\/bookings\/(\d+)\/(\w+)$/)) && req.method === 'POST' && ADMIN_ACTIONS[m[2]]) {
       const [from, set] = ADMIN_ACTIONS[m[2]];
@@ -488,4 +522,4 @@ if (require.main === module) {
   tick();
 }
 
-module.exports = { report, notifyOwner, lookupBookings, waBody, tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };
+module.exports = { setOff, isOff, report, notifyOwner, lookupBookings, waBody, tick, createBooking, joinStandby, claimStandby, seedDemo, whatsapp, db };

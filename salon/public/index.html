@@ -139,15 +139,17 @@ function renderBoard(status) {
   $('#board').innerHTML = status.map((s) => {
     const b = menu.barbers.find((x) => x.id === s.id);
     const next = s.nextSlot ? t('next slot {time}', { time: time(s.nextSlot) }) : t('fully booked today');
-    const pill = st === 'after' ? `<span class="pill shut">${t('Closed')}</span>`
+    const pill = s.off ? `<span class="pill shut">${t('Off today')}</span>`
+      : st === 'after' ? `<span class="pill shut">${t('Closed')}</span>`
       : st === 'before' ? `<span class="pill shut">${t('Opens at {time}', { time: open })}</span>`
       : !s.freeIn || s.freeIn <= 0 ? `<span class="pill free">${t('Free now')}</span>`
       : `<span class="pill busy">${t('Busy · free in {time}', { time: mins(s.freeIn) })}</span>`;
-    const info = st === 'after' ? t('opens tomorrow at {time}', { time: open })
+    const info = s.off ? t('Not in today. Book another barber, or {name} on another day.', { name: esc(b.name) })
+      : st === 'after' ? t('opens tomorrow at {time}', { time: open })
       : [s.waiting ? t('{n} waiting', { n: s.waiting }) : t('No one waiting'), next].join(' · ');
     return `<div class="card barber ${b.id === 1 ? 'owner' : ''}">
       <div><div class="name">${esc(b.name)}</div><div class="level">${esc(b.level)}</div>${pill}</div>
-      <button type="button" data-pick="${b.id}">${t('Book')}</button>
+      ${s.off ? '' : `<button type="button" data-pick="${b.id}">${t('Book')}</button>`}
       <div class="info">${info}</div>
     </div>`;
   }).join('');
@@ -177,12 +179,12 @@ function drawSlots() {
   const { slots, alt } = lastSlots;
   const chosen = menu.barbers.find((b) => b.id === Number($('#barber').value));
   $('#alt').hidden = !alt;
-  if (alt) $('#alt').innerHTML = `${slots.length ? t('{name} is next free at {time}.', { name: esc(chosen.name), time: time(slots[0]) }) : t('{name} is fully booked this day.', { name: esc(chosen.name) })}
+  if (alt) $('#alt').innerHTML = `${lastSlots.off ? t('{name} is off on this day.', { name: esc(chosen.name) }) : slots.length ? t('{name} is next free at {time}.', { name: esc(chosen.name), time: time(slots[0]) }) : t('{name} is fully booked this day.', { name: esc(chosen.name) })}
     ${t('<strong>{name}</strong> ({level}) is free at <strong>{time}</strong> for Rs {price}.', { name: esc(alt.name), level: esc(alt.level), time: time(alt.at), price: alt.price })}
     <button type="button" data-switch="${alt.barberId}">${t('Book {name} instead', { name: esc(alt.name) })}</button>`;
   $('#slots').innerHTML = slots.length
     ? slots.map((x) => `<button type="button" aria-pressed="${x === picked}" data-time="${x}">${time(x)}</button>`).join('')
-    : `<span class="muted">${t('No free time on this day. Try another day or barber.')}</span>`;
+    : `<span class="muted">${lastSlots.off ? t('{name} is off on this day. Try another day or barber.', { name: esc(chosen.name) }) : t('No free time on this day. Try another day or barber.')}</span>`;
 }
 
 function updateSubmit() {

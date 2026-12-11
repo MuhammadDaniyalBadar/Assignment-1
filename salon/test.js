@@ -173,6 +173,25 @@ test('several services in one booking: prices and minutes add up, deals and pack
   assert.strictEqual(createBooking({ barberId: 2, serviceId: 'deal,beard', start: at(16), name: 'Ali', phone: '03005550002' }, at(12))[0], 400);
 });
 
+test('day off: no slots that day, bookings kept until the counter cancels them, then customers are told', async () => {
+  const { setOff, isOff, createBooking, db } = require('./server');
+  const day = C.dateOf(at(12)), now = at(11, 30);
+  const [, { id }] = createBooking({ barberId: 4, serviceId: 'cut', start: at(15), name: 'Omar', phone: '03005550010' }, now);
+  assert.deepStrictEqual(setOff({ barberId: 4, date: day, off: true }, now), [200, { ok: true }]);
+  assert.ok(isOff(4, day) && !isOff(3, day));
+  assert.strictEqual(createBooking({ barberId: 4, serviceId: 'cut', start: at(17), name: 'Ali', phone: '03005550011' }, now)[0], 409);
+  assert.strictEqual(db.prepare('SELECT status FROM bookings WHERE id=?').get(id).status, 'booked'); // marking off alone cancels nothing
+  const logs = []; const log = console.log; console.log = (m) => logs.push(String(m));
+  const [, r] = setOff({ barberId: 4, date: day, cancel: true }, now);
+  console.log = log;
+  assert.strictEqual(r.cancelled, 1);
+  assert.strictEqual(db.prepare('SELECT status FROM bookings WHERE id=?').get(id).status, 'cancelled');
+  assert.ok(logs.some((m) => m.includes('Umer is not available') && m.includes('/?service=cut')));
+  setOff({ barberId: 4, date: day, off: false }, now);
+  assert.strictEqual(createBooking({ barberId: 4, serviceId: 'cut', start: at(17), name: 'Ali', phone: '03005550011' }, now)[0], 201);
+  assert.strictEqual(setOff({ barberId: 4, date: C.dateOf(at(12) - 864e5), off: true }, now)[0], 400); // yesterday
+});
+
 test('my bookings: needs number + booked name, view-only, throttled', async () => {
   process.env.DB_FILE = ':memory:';
   const { createBooking, lookupBookings } = require('./server');

@@ -1,7 +1,7 @@
 # WhatsApp go-live (real customers)
 
 The free test number only reaches 5 verified phones. For the trial, real customers need:
-**a real number + 6 approved templates + `WA_TEMPLATES=1`**.
+**a real number + 7 approved templates + `WA_TEMPLATES=1`**.
 
 ## 1. Number
 Best: a **new SIM** (or any number **not** on WhatsApp) used only for bookings.
@@ -51,11 +51,17 @@ Assalam o Alaikum {{1}}! It has been a while since your {{2}} with {{3}}. Time f
 ```
 Samples: Ali · Haircut · Atif · https://atif-salon.onrender.com/?barber=1&service=cut
 
+**barber_off** (Utility)
+```
+Assalam o Alaikum {{1}}, sorry: {{2}} is not available on {{3}}, so your {{4}} booking has been cancelled. Please book another barber or day here: {{5}} Thank you.
+```
+Samples: Ali · Basit · Fri, 11 Dec · Hair Cut · https://atif-salon.onrender.com/?service=cut
+
 If Meta changes a category (e.g. Utility → Marketing), that's fine; it only changes the price per message.
 
 ## 3. Render
 Environment: set `WA_PHONE_ID` = the new number's ID, add `WA_TEMPLATES` = `1`, then Save, rebuild and deploy.
-Until all 6 are **Active**, leave `WA_TEMPLATES` unset (the site works; only WhatsApp is held back).
+Until all 7 are **Active**, leave `WA_TEMPLATES` unset (the site works; only WhatsApp is held back).
 
 ## 4. Check
 Book with your own phone (it has never messaged the new number) → the confirmation arrives.

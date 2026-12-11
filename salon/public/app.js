@@ -14,8 +14,7 @@ async function api(path, opts = {}) {
 }
 
 // ---- English / Roman Urdu. English is the key; a phrase missing from UR simply stays English.
-let LANG = 'en';
-try { LANG = localStorage.getItem('lang') === 'ur' ? 'ur' : 'en'; } catch {}
+let LANG = 'en'; // every visit opens in English (owner's choice); the button switches for this visit only
 const t = (en, vars = {}) => ((LANG === 'ur' && UR[en]) || en).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 // Static text: mark an element with data-t and its English inner HTML becomes the key.
 const EN_HTML = new WeakMap();
@@ -33,7 +32,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (head && !$('#lang')) head.insertAdjacentHTML('afterbegin', '<button type="button" id="lang" class="lang"></button>');
   $('#lang')?.addEventListener('click', () => {
     LANG = LANG === 'en' ? 'ur' : 'en';
-    try { localStorage.setItem('lang', LANG); } catch {}
     applyLang();
     window.onLang?.(); // each page redraws its live parts
   });
@@ -81,6 +79,21 @@ const UR = {
   '+ Add another service': '+ Aik aur service shamil karein',
   'Another service': 'Aik aur service',
   'Remove': 'Hatayen',
+  'Off today': 'Aaj chhutti',
+  'Off on this day': 'Is din chhutti',
+  'Not in today. Book another barber, or {name} on another day.': 'Aaj nahi hain. Kisi aur barber se book karein, ya {name} se kisi aur din.',
+  '{name} is off on this day. Try another day or barber.': '{name} ki is din chhutti hai. Koi aur din ya barber chunein.',
+  '{name} is off on this day.': '{name} ki is din chhutti hai.',
+  'customers cannot book {name}.': 'customers {name} ko book nahi kar sakte.',
+  '{n} booking(s) still on this day. Call the customers, or:': 'Is din abhi {n} booking(s) hain. Customers ko call karein, ya:',
+  'Cancel them and WhatsApp customers': 'Cancel karein aur customers ko WhatsApp bhejein',
+  'Back on, take bookings': 'Wapas aa gaye, bookings lein',
+  'Mark off today': 'Aaj chhutti lagayen',
+  'Mark off this day': 'Is din chhutti lagayen',
+  'Mark {name} off? Customers will not be able to book {name} on this day.': '{name} ki chhutti lagayen? Customers is din {name} ko book nahi kar sakenge.',
+  "Cancel all of {name}'s remaining bookings on this day? Each customer gets a WhatsApp to rebook.": 'Is din {name} ki baqi sab bookings cancel karein? Har customer ko dobara book karne ke liye WhatsApp jayega.',
+  '{n} booking(s) cancelled.': '{n} booking(s) cancel ho gayin.',
+  'Past days cannot be changed.': 'Guzre hue din badle nahi ja sakte.',
   '{name} is next free at {time}.': '{name} agli dafa {time} par free hain.',
   '{name} is fully booked this day.': '{name} is din poori tarah booked hain.',
   '<strong>{name}</strong> ({level}) is free at <strong>{time}</strong> for Rs {price}.': '<strong>{name}</strong> ({level}) <strong>{time}</strong> par free hain, Rs {price} mein.',
@@ -131,6 +144,7 @@ const UR = {
   // server messages
   'Booking not found': 'Booking nahi mili',
   'Choose a barber and a service.': 'Barber aur service chunein.',
+  'Choose a barber and a day.': 'Barber aur din chunein.',
   'Enter a valid Pakistani mobile number, e.g. 0300 1234567.': 'Sahi Pakistani mobile number likhein, masalan 0300 1234567.',
   'Enter your WhatsApp number and the name you booked with.': 'Apna WhatsApp number aur booking wala naam likhein.',
   'Not allowed from the current status': 'Is waqt ye nahi ho sakta',
