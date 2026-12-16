@@ -347,7 +347,7 @@ function ics(barberId) {
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Salon//Bookings//EN', `X-WR-CALNAME:${barberById(barberId).name} bookings`, ...events, 'END:VCALENDAR'].join('\r\n');
 }
 
-const STATIC = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const STATIC = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json' };
 const PUBLIC = path.join(__dirname, 'public');
 // "My bookings": phone + the name used when booking. View-only (no token, so no cancel), and the same
 // answer for a wrong number or a wrong name, so it doesn't reveal who has booked.

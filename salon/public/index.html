@@ -199,9 +199,45 @@
     #board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .pk { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  /* Our work: two film strips drifting opposite ways */
+  #work { overflow: visible; }
+  .film { position: relative; margin: 0 calc(50% - 50vw); padding: 26px 0; background: #050506; overflow: hidden;
+    box-shadow: inset 0 1px var(--line), inset 0 -1px var(--line); }
+  .film::before, .film::after { content: ''; position: absolute; left: 0; right: 0; height: 8px; z-index: 2;
+    background: repeating-linear-gradient(90deg, transparent 0 10px, #26272b 10px 22px); }
+  .film::before { top: 9px; } .film::after { bottom: 9px; }
+  .film.a { transform: rotate(-2deg); } .film.b { transform: rotate(1.5deg); margin-top: 26px; }
+  .track { display: flex; gap: 14px; width: max-content; animation: drift 60s linear infinite; }
+  .film.b .track { animation-direction: reverse; animation-duration: 70s; }
+  .film:hover .track, .film:focus-within .track { animation-play-state: paused; }
+  @keyframes drift { to { transform: translateX(-50%); } }
+  .shot { position: relative; flex: none; width: 220px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden;
+    background: #141416; cursor: zoom-in; }
+  .shot img { width: 100%; height: 100%; object-fit: cover; display: block; filter: grayscale(.85) contrast(1.05);
+    transform: scale(1.04); transition: filter .5s, transform .6s cubic-bezier(.2,.7,.2,1); }
+  .shot:hover img, .shot:focus-visible img { filter: none; transform: scale(1.12); }
+  .shot span { position: absolute; left: 10px; bottom: 10px; padding: 4px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700;
+    letter-spacing: .04em; text-transform: uppercase; background: var(--brand); color: #fff; transform: translateY(150%); transition: transform .35s; }
+  .shot:hover span, .shot:focus-visible span { transform: none; }
+  .shot:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  .sample { display: inline-block; margin-left: 8px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px;
+    font-size: .72rem; font-weight: 600; color: var(--muted); vertical-align: middle; text-transform: uppercase; letter-spacing: .06em; }
+  #lb { width: min(92vw, 560px); padding: 0; border: 1px solid var(--line); border-radius: 16px; background: #0a0a0b; color: var(--text); }
+  #lb::backdrop { background: rgba(0,0,0,.8); backdrop-filter: blur(4px); }
+  #lb[open] { animation: pop .35s cubic-bezier(.2,.8,.2,1.2); }
+  @keyframes pop { from { opacity: 0; transform: scale(.85) rotate(-2deg); } }
+  #lb img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+  #lb .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 16px; }
+  #lb .bar b { flex: 1 1 auto; font-size: 1.1rem; }
+  #lb .x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; border: 0;
+    background: rgba(0,0,0,.6); color: #fff; font-size: 1.3rem; cursor: pointer; }
+  #lb .nav { min-width: 44px; }
+  #lb [data-book] { background: var(--brand); border-color: var(--brand); color: #fff; }
+  @media (max-width: 639px) { .shot { width: 160px; } .film.b { margin-top: 18px; } }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .js .reveal { opacity: 1; transform: none; }
+    .film { overflow-x: auto; }
   }
 </style>
 </head>
@@ -209,7 +245,7 @@
 <script>document.documentElement.classList.add('js');</script>
 <nav class="topnav" aria-label="Sections"><div class="wrap">
   <a class="brand" href="#top">ATIF'S <span>HAIR STUDIO</span></a>
-  <div class="links"><a href="#live" data-t>Who's free</a><a href="#rates" data-t>Prices</a><a href="#groom" data-t>Groom</a><a href="#visit" data-t>Visit us</a></div>
+  <div class="links"><a href="#live" data-t>Who's free</a><a href="#rates" data-t>Prices</a><a href="#groom" data-t>Groom</a><a href="#work" data-t>Our work</a><a href="#visit" data-t>Visit us</a></div>
   <button type="button" id="lang" class="lang"></button>
   <a class="hot" href="#book" data-t>Book now</a>
 </div></nav>
@@ -283,6 +319,21 @@
     <p class="sub" data-t>Look your best for every function. Book early: wedding dates fill up weeks ahead.</p>
     <div class="pk" id="pk"></div>
   </section>
+
+  <section id="work" class="reveal">
+    <h2><span data-t>Our work</span> <span class="sample" data-t>Sample photos</span></h2>
+    <p class="sub" data-t>Fresh from the chair. Tap a photo to see it big.</p>
+    <div class="film a"><div class="track" id="filmA"></div></div>
+    <div class="film b"><div class="track" id="filmB"></div></div>
+  </section>
+  <dialog id="lb" aria-label="Photo">
+    <button type="button" class="x" aria-label="Close">×</button>
+    <img alt="">
+    <div class="bar"><b></b>
+      <button type="button" class="ghost nav" data-step="-1" aria-label="Previous">‹</button>
+      <button type="button" class="ghost nav" data-step="1" aria-label="Next">›</button>
+      <button type="button" class="go" data-book="" data-t>Book this look</button></div>
+  </dialog>
 
   <section id="visit" class="reveal">
     <h2 data-t>Visit us</h2>
@@ -471,6 +522,35 @@ $('#show').addEventListener('pointermove', (e) => { // red spotlight follows the
 const seen = 'IntersectionObserver' in window && new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { x.target.classList.add('in'); seen.unobserve(x.target); } }), { threshold: 0.08 });
 document.querySelectorAll('.reveal').forEach((el) => (seen ? seen.observe(el) : el.classList.add('in')));
 // "Book this" anywhere: put that service in the form and jump to it
+// Our work: sample photos until Atif's real ones replace the files in /work.
+const WORK = [['w1', 'Skin fade', 'cut'], ['w2', 'Beard sculpt', 'beard'], ['w3', 'Razor line-up', 'beard'], ['w4', 'Textured quiff', 'cut'],
+  ['w5', 'Groom look', 'pkg_gentleman'], ['w6', 'Keratin shine', 'keratin'], ['w7', 'Charcoal facial', 'facial_charcoal'], ['w8', 'Taper + design', 'cut']];
+const shotHtml = (i) => `<button type="button" class="shot" data-shot="${i}"><img src="work/${WORK[i][0]}.jpg" alt="${t(WORK[i][1])}" loading="lazy" width="220" height="220"><span>${t(WORK[i][1])}</span></button>`;
+let shotAt = 0;
+function drawWork() {
+  const row = (order) => { const h = order.map(shotHtml).join(''); return h + h.replace(/<button /g, '<button tabindex="-1" aria-hidden="true" '); };
+  $('#filmA').innerHTML = row([0, 1, 2, 3, 4, 5, 6, 7]);
+  $('#filmB').innerHTML = row([4, 6, 1, 7, 0, 3, 5, 2]);
+}
+function openShot(i) {
+  shotAt = (i + WORK.length) % WORK.length;
+  const [f, name, svcId] = WORK[shotAt], lb = $('#lb');
+  lb.querySelector('img').src = `work/${f}.jpg`; lb.querySelector('img').alt = t(name);
+  lb.querySelector('b').textContent = t(name);
+  lb.querySelector('[data-book]').dataset.book = svcId;
+  if (!lb.open) lb.showModal();
+}
+drawWork();
+document.addEventListener('click', (e) => {
+  const shot = e.target.closest('[data-shot]');
+  if (shot) return openShot(+shot.dataset.shot);
+  const lb = $('#lb');
+  if (!lb.open) return;
+  const step = e.target.closest('[data-step]');
+  if (step) return openShot(shotAt + +step.dataset.step);
+  if (e.target === lb || e.target.closest('.x') || e.target.closest('[data-book]')) lb.close();
+}, true);
+$('#lb').addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') openShot(shotAt + 1); if (e.key === 'ArrowLeft') openShot(shotAt - 1); });
 document.addEventListener('click', (e) => {
   const id = e.target.closest('[data-book]')?.dataset.book;
   if (!id || !svc(id)) return;
@@ -510,7 +590,7 @@ $('#services').onchange = () => { syncServices(); loadSlots(); };
 $('#services').onclick = (e) => { if (e.target.closest('.more button')) { e.target.closest('.more').remove(); syncServices(); loadSlots(); } };
 $('#addSvc').onclick = () => { addService(); syncServices(); loadSlots(); };
 
-window.onLang = () => { renderText(); if (lastStatus) renderBoard(lastStatus); drawSlots(); updateSubmit(); };
+window.onLang = () => { renderText(); drawWork(); if (lastStatus) renderBoard(lastStatus); drawSlots(); updateSubmit(); };
 
 (async () => {
   menu = await api('/api/menu');
