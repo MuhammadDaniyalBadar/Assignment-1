@@ -74,6 +74,32 @@
   #shut { max-width: 600px; margin: 0 auto 22px; text-align: left; padding: 16px 18px; border: 1px solid var(--brand); background: #1d0b0e; line-height: 1.5; }
   #shut b { display: block; color: var(--gold); font-size: 1.05rem; }
   footer { text-align: center; color: var(--muted); font-size: .85rem; padding: 0 20px 40px; }
+  /* website sections around the booking form */
+  .topnav { position: sticky; top: 0; z-index: 5; background: rgba(10,10,11,.94); border-bottom: 1px solid var(--line); }
+  .topnav div { max-width: 640px; margin: 0 auto; padding: 8px 20px; display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; font-size: .9rem; }
+  .topnav a { color: var(--muted); text-decoration: none; padding: 6px 0; }
+  .topnav a.hot { margin-left: auto; background: var(--brand); color: #fff; font-weight: 600; padding: 8px 18px; border-radius: 99px; }
+  section { scroll-margin-top: 64px; }
+  #show { position: relative; overflow: hidden; padding: 26px 20px 20px; margin-top: 28px; }
+  #show .word { position: absolute; right: -8px; top: 4px; font: 700 6.5rem/1 Oswald, sans-serif; color: rgba(200,16,46,.16); letter-spacing: .02em; pointer-events: none; white-space: nowrap; }
+  #show .tag { position: relative; color: var(--gold); font-size: .78rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+  #show h3 { position: relative; margin: 6px 0 8px; font: 600 2rem/1.1 Oswald, sans-serif; text-transform: uppercase; letter-spacing: .02em; }
+  #show p { position: relative; margin: 0 0 12px; color: var(--silver); }
+  #show .cost { position: relative; font: 600 1.6rem Oswald, sans-serif; }
+  #show .cost small { display: block; font: 400 .85rem Inter, sans-serif; color: var(--muted); }
+  #show .go { position: relative; margin-top: 16px; padding: 14px 26px; border-radius: 12px; background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; width: auto; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 14px 0 4px; scrollbar-width: none; }
+  .chips button { flex: none; width: auto; padding: 9px 16px; border-radius: 99px; border-color: var(--line); background: var(--card); color: var(--text); font-size: .9rem; }
+  .chips button[aria-pressed="true"] { border-color: var(--brand); background: rgba(200,16,46,.18); }
+  .pk { display: grid; gap: 12px; }
+  .pk .card h3 { margin: 0 0 6px; font: 600 1.15rem Oswald, sans-serif; text-transform: uppercase; letter-spacing: .03em; }
+  .pk .card p { margin: 0 0 10px; color: var(--silver); font-size: .92rem; }
+  .pk .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .pk .row b { font: 600 1.4rem Oswald, sans-serif; }
+  .pk button, .pk a.btn { width: auto; padding: 10px 18px; border-radius: 99px; background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; text-decoration: none; font-size: .95rem; }
+  .pk a.btn { background: none; border: 1px solid var(--line); color: var(--text); }
+  #visit p { margin: 0 0 8px; }
+  #visit .cta { justify-content: flex-start; }
 </style>
 </head>
 <body>
@@ -88,12 +114,19 @@
   <p class="muted" id="hours"></p>
   <div class="cta" id="cta"></div>
 </header>
+<nav class="topnav" aria-label="Sections"><div>
+  <a href="#rates" data-t>Prices</a><a href="#groom" data-t>Groom</a><a href="#visit" data-t>Visit us</a>
+  <a class="hot" href="#book" data-t>Book now</a>
+</div></nav>
 <main>
+  <section class="card" id="show" aria-live="polite"></section>
+  <div class="chips" id="chips" role="group" aria-label="Pick a service"></div>
+
   <h2 data-t>Who's free now</h2>
   <p class="sub" data-t>Live, updates by itself.</p>
   <div id="board" aria-live="polite"></div>
 
-  <h2 data-t>Book your turn</h2>
+  <section id="book"><h2 data-t>Book your turn</h2>
   <p class="sub" data-t>Takes 30 seconds. No payment now.</p>
   <form class="card" id="form">
     <label for="barber" data-t>Barber</label><select id="barber"></select>
@@ -109,11 +142,18 @@
     <button type="button" class="link" id="standby" data-t>No time suits you? Get an alert if an earlier slot opens</button>
     <p class="error" id="err" role="alert"></p>
     <p class="gold" id="ok" role="status"></p>
-  </form>
+  </form></section>
 
-  <h2 data-t>Rate list</h2>
+  <section id="rates"><h2 data-t>Rate list</h2>
   <p class="sub" data-t>Tap a section to open it.</p>
-  <div class="card" id="menu"></div>
+  <div class="card" id="menu"></div></section>
+
+  <section id="groom"><h2 data-t>Groom packages</h2>
+  <p class="sub" data-t>Look your best for every function. Book early: wedding dates fill up weeks ahead.</p>
+  <div class="pk" id="pk"></div></section>
+
+  <section id="visit"><h2 data-t>Visit us</h2>
+  <div class="card"><p id="vhours"></p><p class="muted" id="vphone"></p><div class="cta" id="vcta"></div></div></section>
 </main>
 <footer id="foot"></footer>
 <script src="app.js"></script>
@@ -250,7 +290,48 @@ function renderText() {
     return `<option value="${d}">${i === 0 ? t('Today') : i === 1 ? t('Tomorrow') : dayLabel(d)}</option>`;
   }).join('');
   if (chosen) $('#date').value = chosen;
+  drawShow();
+  // groom packages straight from the rate list; multi-day ones are planned at the shop
+  $('#pk').innerHTML = menu.services.filter((s) => s.cat === 'Packages').map((s) => `<div class="card">
+    <h3>${esc(s.name.split(':')[0].split('(')[0].trim())}</h3><p>${esc(s.name.includes(':') ? s.name.split(':')[1].trim() : s.name.includes('(') ? s.name.split('(')[1].replace(')', '') : '')}</p>
+    <div class="row"><b>Rs ${n(s.price)}</b>${s.book === false
+      ? `<a class="btn" href="tel:${tel}">${t('Call to plan')}</a>`
+      : `<button type="button" data-book="${s.id}">${t('Book this')}</button>`}</div></div>`).join('');
+  $('#vhours').innerHTML = `<b>${t('Open daily {open} – {close}', { open: hhmm(menu.open), close: hhmm(menu.close) })}</b>`;
+  $('#vphone').textContent = `${t('Call {phone}', { phone: menu.phone })} · ${t('Landline {phone}', { phone: menu.landline })}`;
+  $('#vcta').innerHTML = `<a class="hot" href="tel:${tel}">${t('Call {phone}', { phone: esc(menu.phone) })}</a><a href="#book">${t('Book now')}</a>`;
 }
+
+// Service showcase at the top: pick a service, the big word, name and price change; "Book this" fills the form.
+const SHOW = [
+  { id: 'cut', chip: 'Hair Cut', word: 'FADE', tag: 'Sharp every time', desc: 'Fades, tapers and classic cuts, finished with a clean line-up.' },
+  { id: 'beard', chip: 'Beard', word: 'BEARD', tag: 'Shape and line-up', desc: 'Trim, shape and a razor-sharp line-up.' },
+  { id: 'deal', chip: 'Grooming Deal', word: 'DEAL', tag: 'Best value', desc: 'Cut, beard or shave, face cleanser, mask, head wash and styling in one visit.' },
+  { id: 'facial_white', chip: 'Facial', word: 'GLOW', tag: 'Skin care', desc: 'Deep clean and glow for weddings, events or a fresh week.' },
+  { id: 'keratin', chip: 'Keratin', word: 'SHINE', tag: 'Hair treatment', desc: 'Smooth, frizz-free hair that stays easy for weeks.' },
+  { id: 'pkg_gentleman', chip: 'Groom', word: 'GROOM', tag: 'Shaadi season', desc: 'Cutting, styling, beard trim, whitening facial and make up for the big day.' },
+];
+let showAt = 0;
+function drawShow() {
+  const x = SHOW[showAt], s = svc(x.id), n = (v) => v.toLocaleString('en-PK');
+  if (!s) return;
+  $('#show').innerHTML = `<div class="word" aria-hidden="true">${x.word}</div><div class="tag">${t(x.tag)}</div>
+    <h3>${esc(s.name.split(':')[0])}</h3><p>${t(x.desc)}</p>
+    <div class="cost">Rs ${n(s.price)}${s.max ? `–${n(s.max)}` : ''}<small>${t('about {min} min', { min: s.minutes })}${s.atif ? ` · ${t('With Atif: Rs {price}', { price: n(s.atif) })}` : ''}</small></div>
+    <button type="button" class="go" data-book="${x.id}">${t('Book this')}</button>`;
+  $('#chips').innerHTML = SHOW.map((c, i) => `<button type="button" data-show="${i}" aria-pressed="${i === showAt}">${t(c.chip)}</button>`).join('');
+}
+$('#chips').onclick = (e) => { const i = e.target.closest('button')?.dataset.show; if (i != null) { showAt = Number(i); drawShow(); } };
+// "Book this" anywhere: put that service in the form and jump to it
+document.addEventListener('click', (e) => {
+  const id = e.target.closest('[data-book]')?.dataset.book;
+  if (!id || !svc(id)) return;
+  $('#services').querySelectorAll('.more').forEach((r) => r.remove());
+  $('#service').value = id;
+  syncServices();
+  loadSlots();
+  $('#book').scrollIntoView({ behavior: 'smooth' });
+});
 const cats = () => [...new Set(menu.services.map((s) => s.cat))];
 
 // Several services in one booking ('cut,beard'); deals and packages already bundle services, so they go alone.
