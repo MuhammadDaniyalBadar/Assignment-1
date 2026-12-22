@@ -464,7 +464,7 @@ function renderText() {
   $('#cta').innerHTML = `<a href="mine.html">${t('My bookings')}</a><a class="hot" href="tel:${tel}">${t('Call {phone}', { phone: esc(menu.phone) })}</a>`;
   $('#foot').innerHTML = `${t('We hold your turn for {min} minutes after your time.', { min: menu.graceMin })}<br>${t('Landline {phone}', { phone: esc(menu.landline) })}`;
   const n = (x) => x.toLocaleString('en-PK');
-  const row = (s) => `<div class="item"><span>${esc(s.name)}${s.atif ? `<small>${t('With Atif: Rs {price}', { price: n(s.atif) })}</small>` : ''}</span>
+  const row = (s) => `<div class="item"><span>${esc(s.name)}${s.atif ? `<small>${t('With {name}: Rs {price}', { name: menu.owner, price: n(s.atif) })}</small>` : ''}</span>
     <b>Rs ${n(s.price)}${s.max ? `–${n(s.max)}` : ''}</b></div>`;
   const open = [...$('#menu').querySelectorAll('details')].map((d) => d.open);
   $('#menu').innerHTML = cats().map((c, i) => `<details${(open.length ? open[i] : i === 0) ? ' open' : ''}><summary><strong>${esc(c)}</strong></summary>${
@@ -503,7 +503,7 @@ function drawShow() {
   if (!s) return;
   $('#show').innerHTML = `<div class="word" aria-hidden="true">${x.word}</div><div class="tag">${t(x.tag)}</div>
     <h3>${esc(s.name.split(':')[0])}</h3><p>${t(x.desc)}</p>
-    <div class="cost">Rs ${n(s.price)}${s.max ? `–${n(s.max)}` : ''}<small>${t('about {min} min', { min: s.minutes })}${s.atif ? ` · ${t('With Atif: Rs {price}', { price: n(s.atif) })}` : ''}</small></div>
+    <div class="cost">Rs ${n(s.price)}${s.max ? `–${n(s.max)}` : ''}<small>${t('about {min} min', { min: s.minutes })}${s.atif ? ` · ${t('With {name}: Rs {price}', { name: menu.owner, price: n(s.atif) })}` : ''}</small></div>
     <button type="button" class="go" data-book="${x.id}">${t('Book this')}</button>`;
   $('#chips').innerHTML = SHOW.map((c, i) => `<button type="button" data-show="${i}" aria-pressed="${i === showAt}">${t(c.chip)}</button>`).join('');
   $('#chips').classList.toggle('auto', Boolean(autoplay));

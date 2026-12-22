@@ -143,7 +143,7 @@ const UR = {
   'Book {name} instead': '{name} ke saath book karein',
   'No free time on this day. Try another day or barber.': 'Is din koi time khali nahi. Koi aur din ya barber chunein.',
   'You are on the standby list. We will WhatsApp you if an earlier slot opens.': 'Aap standby list par hain. Pehle ka slot khula to hum WhatsApp karenge.',
-  'With Atif: Rs {price}': 'Atif ke saath: Rs {price}',
+  'With {name}: Rs {price}': '{name} ke saath: Rs {price}',
   'We hold your turn for {min} minutes after your time.': 'Aap ke time ke baad {min} minute tak aap ki baari hold rehti hai.',
   'Landline {phone}': 'Landline {phone}',
   // Your turn page

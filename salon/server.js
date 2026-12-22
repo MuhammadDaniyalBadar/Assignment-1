@@ -396,7 +396,7 @@ async function handle(req, res) {
   if (p === '/api/menu') {
     return send(res, 200, {
       salonName: C.config.salonName, whatsapp: Boolean(process.env.WA_TOKEN && process.env.WA_PHONE_ID), phone: C.config.phone, landline: C.config.landline, demo: DEMO_MODE, open: C.config.open, close: C.config.close, graceMin: C.GRACE_MIN, today: C.dateOf(Date.now()), solo: C.SOLO, maxServices: C.MAX_SERVICES,
-      barbers: C.config.barbers.map(({ id, name, level }) => ({ id, name, level })),
+      owner: C.config.barbers.find((b) => b.owner).name, barbers: C.config.barbers.map(({ id, name, level }) => ({ id, name, level })),
       services: C.config.services.map((s) => ({ ...s, prices: Object.fromEntries(C.config.barbers.map((b) => [b.id, C.price(s, b)])) })),
     });
   }
@@ -511,8 +511,17 @@ async function handle(req, res) {
   // static files
   const file = path.normalize(path.join(PUBLIC, p === '/' ? 'index.html' : p));
   if (!file.startsWith(PUBLIC + path.sep) || !STATIC[path.extname(file)] || !fs.existsSync(file)) return send(res, 404, 'Not found', 'text/plain');
-  send(res, 200, fs.readFileSync(file), STATIC[path.extname(file)]);
+  send(res, 200, process.env.DEMO_BRAND === '1' && /\.(html|webmanifest)$/.test(file) ? demoBrand(fs.readFileSync(file, 'utf8')) : fs.readFileSync(file), STATIC[path.extname(file)]);
 }
+
+// Swap Atif's name, links and preview picture out of the pages, and mark every page as a demo.
+const demoBrand = (html) => html
+  .replace(`ATIF'S <span>HAIR STUDIO</span>`, 'DEMO <span>SALON</span>')
+  .replace(`<span class="a">Atif's</span><span class="b">Hair Studio</span>`, '<span class="a">Demo</span><span class="b">Salon</span>')
+  .replace(/Atif's Hair Studio|Atif Salon/g, 'Demo Salon')
+  .replace(/https:\/\/atif-salon\.onrender\.com\//g, `${BASE_URL}/`)
+  .replace(/<meta property="og:image"[^>]*>/, '')
+  .replace(/<body([^>]*)>/, '<body$1><div style="position:fixed;bottom:12px;left:12px;z-index:99;padding:4px 10px;border-radius:999px;background:#c8102e;color:#fff;font:600 12px system-ui">DEMO · sample data</div>');
 
 if (require.main === module) {
   http

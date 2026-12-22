@@ -75,6 +75,11 @@ const config = {
     S('Packages', 'pkg_3day', '3 Day Package (Nikah, Barat, Walima)', 0, 15000, { book: false }),
   ],
 };
+// DEMO_BRAND=1: the same app under a made-up salon, for showing to new clients. Atif's site never sets it.
+if (process.env.DEMO_BRAND === '1') Object.assign(config, {
+  salonName: 'Demo Salon', phone: '0300-0000000', landline: '(021) 0000000',
+  barbers: ['Ali', 'Bilal', 'Danish', 'Faisal', 'Hamza', 'Kashif'].map((name, i) => ({ ...config.barbers[i], name })),
+});
 
 // Atif charges more only where the rate list says so (hair cut, beard); everything else is one price.
 const price = (service, barber) => (barber.owner && service.atif) || service.price;
