@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../khata.dart';
 import '../store.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 /// A new bill. Every change to it is saved, so it is still here after a power cut.
@@ -18,6 +20,7 @@ class _BillScreenState extends State<BillScreen> {
   final items = <String, int>{};
   bool udhaar = false;
   final customer = TextEditingController();
+  final customerFocus = FocusNode();
   Store get store => widget.app.store;
 
   @override
@@ -35,6 +38,7 @@ class _BillScreenState extends State<BillScreen> {
   @override
   void dispose() {
     customer.dispose();
+    customerFocus.dispose();
     super.dispose();
   }
 
@@ -61,8 +65,17 @@ class _BillScreenState extends State<BillScreen> {
     });
     widget.app.changed();
     if (mounted) {
-      await ask(context, 'Bill ${b['number']} save ho gaya.\n\nKul: ${rupees(b['total'] as int)}',
-          yes: 'Naya bill', no: null);
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          icon: const Icon(Icons.check_circle, color: C.green, size: 52),
+          title: Text(rupees(b['total'] as int),
+              style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, fontFeatures: figures)),
+          content: Text('Bill ${b['number']} save ho gaya', textAlign: TextAlign.center),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Agla bill'))],
+        ),
+      );
     }
   }
 
@@ -75,9 +88,12 @@ class _BillScreenState extends State<BillScreen> {
         final ok = m['ok'] as int, inBill = items[m['id']];
         return ListTile(
           enabled: ok > 0,
+          leading: IconBox(unitIcon(m['unit']), tone: ok > 0 ? Tone.good : Tone.quiet),
+          selectedTileColor: C.mint,
+          selectedColor: C.ink,
           title: Text(m['name'] as String),
           subtitle: Text(ok > 0 ? 'Stock: ${quantity(m, ok)}' : 'Stock khatam'),
-          trailing: Text(inBill != null ? quantity(m, inBill) : '${m['pack_size'] == 1 ? '' : 'dabba '}${rupees(m['pack_price'] as int)}'),
+          trailing: inBill != null ? Tag(quantity(m, inBill), Tone.look) : Text('${m['pack_size'] == 1 ? '' : 'dabba '}${rupees(m['pack_price'] as int)}'),
           selected: inBill != null,
           onTap: () => pick(m),
         );
@@ -89,17 +105,26 @@ class _BillScreenState extends State<BillScreen> {
       return Row(children: [
         Expanded(flex: 3, child: list),
         const VerticalDivider(width: 1),
-        Expanded(flex: 2, child: cart),
+        Expanded(flex: 2, child: Material(color: Colors.white, child: cart)),
       ]);
     }
     return Column(children: [
       Expanded(child: list),
-      if (items.isNotEmpty) SizedBox(height: MediaQuery.sizeOf(context).height * .42, child: Card(child: cart)),
+      if (items.isNotEmpty) Container(
+          height: MediaQuery.sizeOf(context).height * .42,
+          clipBehavior: Clip.antiAlias,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            boxShadow: [BoxShadow(color: Color(0x22000000), blurRadius: 16)],
+          ),
+          child: Material(type: MaterialType.transparency, child: cart),
+        ),
     ]);
   }
 
   Widget _cart(int total) {
-    if (items.isEmpty) return const Center(child: Text('Dawa par tap karke bill mein daalein'));
+    if (items.isEmpty) return const Empty(Icons.point_of_sale, 'Dawa par tap karke bill mein daalein');
     return Column(children: [
       Expanded(
         child: ListView(children: [
@@ -124,19 +149,36 @@ class _BillScreenState extends State<BillScreen> {
           if (udhaar)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: TextField(
-                controller: customer,
-                decoration: const InputDecoration(labelText: 'Customer ka naam'),
-                onChanged: (_) => change(() {}),
+              child: Autocomplete<String>(
+                textEditingController: customer,
+                focusNode: customerFocus,
+                optionsBuilder: (v) => [
+                  for (final c in store.customers())
+                    if ((c['name'] as String).toLowerCase().contains(v.text.trim().toLowerCase())) c['name'] as String
+                ],
+                onSelected: (_) => change(() {}),
+                fieldViewBuilder: (_, controller, focus, _) => TextField(
+                  controller: controller,
+                  focusNode: focus,
+                  decoration: const InputDecoration(labelText: 'Customer ka naam'),
+                  onChanged: (_) => change(() {}),
+                ),
               ),
             ),
         ]),
       ),
-      Padding(
-        padding: const EdgeInsets.all(12),
+      Container(
+        color: C.deep,
+        padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
         child: Row(children: [
-          Expanded(child: Text('Kul ${rupees(total)}', style: Theme.of(context).textTheme.titleLarge)),
-          FilledButton(onPressed: save, child: const Text('Bill save')),
+          Expanded(
+              child: Text('Kul ${rupees(total)}',
+                  style: const TextStyle(
+                      color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, fontFeatures: figures))),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: C.haldi, foregroundColor: C.ink),
+              onPressed: save,
+              child: const Text('Bill save')),
         ]),
       ),
     ]);

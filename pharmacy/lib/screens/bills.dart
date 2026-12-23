@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../store.dart';
+import '../theme.dart';
 import '../ui.dart';
 
 class BillsScreen extends StatefulWidget {
@@ -19,7 +20,7 @@ class _BillsScreenState extends State<BillsScreen> {
     final bills = widget.app.store.bills(search: search);
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: TextField(
           decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Bill number ya customer'),
           onChanged: (v) => setState(() => search = v),
@@ -27,19 +28,23 @@ class _BillsScreenState extends State<BillsScreen> {
       ),
       Expanded(
         child: bills.isEmpty
-            ? const Center(child: Text('Koi bill nahi'))
-            : ListView.builder(
+            ? const Empty(Icons.receipt_long, 'Koi bill nahi')
+            : Material(
+                color: Colors.white,
+                child: ListView.separated(
+                separatorBuilder: (_, _) => const Divider(indent: 74),
                 itemCount: bills.length,
                 itemBuilder: (_, i) {
                   final e = bills[i], b = e['body'] as Json;
                   return ListTile(
-                    leading: Icon(e['seq'] == null ? Icons.cloud_upload : Icons.receipt),
+                    leading: IconBox(b['payment'] == 'udhaar' ? Icons.menu_book : Icons.receipt_long,
+                        tone: b['payment'] == 'udhaar' ? Tone.look : Tone.good),
                     title: Text('${b['number']}${b['customer'] == '' ? '' : '  ${b['customer']}'}'),
                     subtitle: Text('${dateTime(b['at'] as String)}  ${b['author_name']}  ${b['payment']}'),
                     trailing: Text(rupees(b['total'] as int)),
                     onTap: () => push(context, BillDetail(widget.app, e['id'] as String)),
                   );
-                }),
+                })),
       ),
     ]);
   }
@@ -82,13 +87,19 @@ class _BillDetailState extends State<BillDetail> {
     final b = widget.app.store.entry(widget.id)['body'] as Json;
     return Scaffold(
       appBar: AppBar(title: Text('Bill ${b['number']}')),
-      body: ListView(children: [
-        ListTile(
-          title: Text('Kul ${rupees(b['total'] as int)}  (${b['payment']})'),
-          subtitle: Text('${dateTime(b['at'] as String)}  ${b['author_name']}  ${b['customer']}'),
-        ),
-        const Divider(),
-        for (final l in widget.app.store.billLines(widget.id)) _line(l),
+      body: PageList(children: [
+        Panel(padding: const EdgeInsets.all(20), children: [
+          Row(children: [
+            Expanded(
+                child: Text(rupees(b['total'] as int),
+                    style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, fontFeatures: figures))),
+            Tag(b['payment'] == 'udhaar' ? 'Udhaar' : 'Naqd', b['payment'] == 'udhaar' ? Tone.look : Tone.good),
+          ]),
+          const SizedBox(height: 6),
+          Text('${dateTime(b['at'] as String)}  ${b['author_name']}  ${b['customer']}',
+              style: const TextStyle(color: C.soft)),
+        ]),
+        Panel(title: 'Dawaiyan', children: [for (final l in widget.app.store.billLines(widget.id)) _line(l)]),
       ]),
       bottomNavigationBar: back.isEmpty
           ? null

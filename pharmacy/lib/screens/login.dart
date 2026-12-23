@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../app_state.dart';
 import '../store.dart';
+import '../theme.dart';
 
 enum _Mode { login, join, create }
 
@@ -67,8 +68,9 @@ class _LoginScreenState extends State<LoginScreen> {
         );
     return _Centered(children: [
       if (widget.demo) ...[
-        const Text('Demo: hisaab sirf is device mein rehta hai, Sync band hai.', textAlign: TextAlign.center),
-        const SizedBox(height: 24),
+        const Text('Namoona dukaan. Jo bhi karein, sirf is device mein rahega.',
+            textAlign: TextAlign.center, style: TextStyle(color: C.soft)),
+        const SizedBox(height: 28),
         FilledButton(onPressed: () => app.demoUser('owner'), child: const Text('Maalik ban kar dekhein')),
         const SizedBox(height: 12),
         OutlinedButton(onPressed: () => app.demoUser('staff'), child: const Text('Larka ban kar dekhein')),
@@ -229,8 +231,38 @@ class _Centered extends StatelessWidget {
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Center(child: Logo(size: 76)),
+                const SizedBox(height: 18),
+                const Text('Dukaan', textAlign: TextAlign.center, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                ...children,
+              ]),
             ),
+          ),
+        ),
+      );
+}
+
+/// The shop's mark: a capsule on bottle green.
+class Logo extends StatelessWidget {
+  const Logo({super.key, required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: C.deep, borderRadius: BorderRadius.circular(size * .26)),
+        alignment: Alignment.center,
+        child: Transform.rotate(
+          angle: -.785,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(size),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: size * .31, height: size * .27, color: Colors.white),
+              Container(width: size * .31, height: size * .27, color: C.haldi),
+            ]),
           ),
         ),
       );

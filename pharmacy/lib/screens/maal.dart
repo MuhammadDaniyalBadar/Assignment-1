@@ -111,7 +111,7 @@ class _MaalScreenState extends State<MaalScreen> {
   Widget build(BuildContext context) {
     final sum = lines.fold(0, (a, l) => a + (l['cost'] as int));
     final purchase = kind == 'purchase';
-    return ListView(padding: const EdgeInsets.all(12), children: [
+    return PageList(children: [
       SegmentedButton(
         segments: const [
           ButtonSegment(value: 'purchase', label: Text('Distributor bill')),

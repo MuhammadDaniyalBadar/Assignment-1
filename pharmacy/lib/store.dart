@@ -65,7 +65,7 @@ class Store {
       create index if not exists entries_at on entries (kind, json_extract(body, '\$.at'));
       create table if not exists medicines (
         id text primary key, name text not null, company text not null, unit text not null,
-        pack_size integer not null, pack_price integer not null
+        pack_size integer not null, pack_price integer not null, min_qty integer not null
       );
       create table if not exists batches (
         id text primary key, medicine_id text not null, batch_no text not null,
@@ -138,8 +138,8 @@ class Store {
   void _apply(String id, String kind, Json b) {
     switch (kind) {
       case 'medicine':
-        db.execute('insert or replace into medicines values (?, ?, ?, ?, ?, ?)',
-            [b['id'], b['name'], b['company'], b['unit'], b['pack_size'], b['pack_price']]);
+        db.execute('insert or replace into medicines values (?, ?, ?, ?, ?, ?, ?)',
+            [b['id'], b['name'], b['company'], b['unit'], b['pack_size'], b['pack_price'], b['min_qty'] ?? 0]);
       case 'cost':
         for (final c in b['batches'] as List) {
           db.execute('insert or replace into costs values (?, ?, ?)', [c['batch_id'], c['qty'], c['total']]);
@@ -184,6 +184,7 @@ class Store {
     String unit = 'goli',
     required int packSize,
     required int packPrice,
+    int minQty = 0,
   }) {
     _ownerOnly();
     if (name.trim().isEmpty) throw StoreError('Dawa ka naam likhein');
@@ -192,7 +193,7 @@ class Store {
     final medId = id ?? _uuid.v4();
     _tx(() => _append('medicine', _signed({
           'id': medId, 'name': name.trim(), 'company': company.trim(), 'unit': unit,
-          'pack_size': packSize, 'pack_price': packPrice,
+          'pack_size': packSize, 'pack_price': packPrice, 'min_qty': minQty,
         })));
     return medId;
   }
@@ -424,8 +425,9 @@ class Store {
   // ---- owner's numbers
 
   /// The shop's day runs from 2 AM to 2 AM.
-  DateTime dayStart() {
-    final t = clock().toLocal().subtract(const Duration(hours: 2));
+  DateTime dayStart() => dayStartOf(clock());
+  DateTime dayStartOf(DateTime time) {
+    final t = time.toLocal().subtract(const Duration(hours: 2));
     return DateTime(t.year, t.month, t.day, 2);
   }
 
@@ -476,6 +478,21 @@ class Store {
           'Server ne ${r['n'] ?? r['kind']} nahi liya (${r['error']}).',
         for (final r in db.select("select json_extract(body, '\$.message') m from entries where kind = 'alert' order by n desc limit 20"))
           r['m'] as String,
+      ];
+
+  // ---- everything that is not stock (see khata.dart)
+
+  /// shortcut: the server refuses these kinds, so the screens show only in the demo; add them to push() in stage 3.
+  String record(String kind, Json body) {
+    _ownerOnly();
+    return _tx(() => _append(kind, _signed(body)));
+  }
+
+  /// Oldest first, each with its entry id.
+  List<Json> records(String kind) => [
+        for (final r in db.select(
+            "select id, body from entries where kind = ? order by json_extract(body, '\$.at'), n", [kind]))
+          {'entry': r['id'], ...jsonDecode(r['body'] as String) as Json}
       ];
 
   // ---- sync

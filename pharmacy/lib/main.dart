@@ -6,14 +6,20 @@ import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
 import 'app_state.dart';
+import 'demo.dart';
 import 'screens/bill.dart';
 import 'screens/bills.dart';
+import 'screens/khata.dart';
 import 'screens/login.dart';
 import 'screens/maal.dart';
+import 'screens/office.dart';
+import 'screens/scan.dart';
 import 'screens/settings.dart';
 import 'screens/stock.dart';
 import 'screens/today.dart';
+import 'screens/twin.dart';
 import 'store.dart';
+import 'theme.dart';
 import 'ui.dart';
 
 const _url = String.fromEnvironment('SUPABASE_URL');
@@ -25,28 +31,9 @@ Future<void> main() async {
   final dir = await getApplicationSupportDirectory();
   Directory(dir.path).createSync(recursive: true);
   if (!demo) await Supabase.initialize(url: _url, publishableKey: _key);
-  final store = Store.open(p.join(dir.path, demo ? 'demo.db' : 'dukaan.db'));
+  final store = Store.open(p.join(dir.path, demo ? 'demo2.db' : 'dukaan.db'));
   if (demo) addSampleData(store);
   runApp(PharmacyApp(AppState(store, demo ? null : SupabaseServer())));
-}
-
-void addSampleData(Store s) {
-  if (s.medicines().isNotEmpty) return;
-  s.setMeta('role', 'owner');
-  s.setMeta('user_name', 'Maalik');
-  final year = DateTime.now().year;
-  for (final (name, company, unit, pack, price, qty, expiry) in [
-    ('Panadol 500mg', 'GSK', 'goli', 200, 76000, 1000, '${year + 2}-04'),
-    ('Loprin 75mg', 'Highnoon', 'goli', 30, 8500, 300, '${year + 1}-10'),
-    ('Flagyl 400mg', 'Sanofi', 'goli', 20, 10400, 160, '${year + 2}-04'),
-    ('Risek 20mg', 'Getz', 'goli', 14, 39500, 56, '${year + 1}-10'),
-    ('Calpol Syrup', 'GSK', 'bottle', 1, 11500, 14, '${year + 1}-11'),
-    ('Hydryllin Syrup', 'Searle', 'bottle', 1, 12400, 3, '${year + 1}-06'),
-  ]) {
-    final id = s.saveMedicine(name: name, company: company, unit: unit, packSize: pack, packPrice: price);
-    s.receive('opening',
-        [ReceiveLine(medicineId: id, qty: qty, expiry: expiry, cost: price * qty * 85 ~/ (pack * 100))]);
-  }
 }
 
 class PharmacyApp extends StatelessWidget {
@@ -57,10 +44,7 @@ class PharmacyApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'Dukaan',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1D4E89)),
-          inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-        ),
+        theme: theme,
         home: ListenableBuilder(
           listenable: app,
           builder: (context, _) => switch (app) {
@@ -72,6 +56,35 @@ class PharmacyApp extends StatelessWidget {
       );
 }
 
+typedef Go = void Function(String page);
+
+class AppPage {
+  const AppPage(this.id, this.label, this.icon, this.build, {this.staff = false, this.demoOnly = true, this.about = ''});
+  final String id, label, about;
+  final IconData icon;
+  final Widget Function(AppState app, Go go) build;
+  final bool staff, demoOnly;
+}
+
+final _pages = [
+  AppPage('home', 'Aaj', Icons.home_rounded, TodayScreen.new, demoOnly: false),
+  AppPage('bill', 'Naya bill', Icons.point_of_sale, (a, _) => BillScreen(a), staff: true, demoOnly: false),
+  AppPage('bills', 'Bills', Icons.receipt_long, (a, _) => BillsScreen(a),
+      staff: true, demoOnly: false, about: 'Purane bill aur wapsi'),
+  AppPage('stock', 'Stock', Icons.medication, (a, _) => StockScreen(a), staff: true, demoOnly: false),
+  AppPage('udhaar', 'Udhaar', Icons.menu_book, (a, _) => UdhaarScreen(a)),
+  AppPage('scan', 'Bill ki tasveer', Icons.document_scanner, (a, _) => ScanScreen(a),
+      about: 'Distributor ka bill, tax khud'),
+  AppPage('maal', 'Maal aaya', Icons.edit_note, (a, _) => MaalScreen(a),
+      demoOnly: false, about: 'Bill haath se, shuru ki ginti'),
+  AppPage('order', 'Order', Icons.local_shipping, (a, _) => OrderScreen(a), about: 'Kam stock distributor ko'),
+  AppPage('expiry', 'Expiry', Icons.event_busy, (a, _) => ExpiryScreen(a), about: '6, 3 aur 1 mahina pehle'),
+  AppPage('cheque', 'Checks', Icons.account_balance, (a, _) => ChequeScreen(a), about: 'Clearing se pehle alert'),
+  AppPage('kharcha', 'Kharcha', Icons.payments, (a, _) => KharchaScreen(a), about: 'Ghar, larke aur dukaan'),
+  AppPage('summary', 'Raat ki summary', Icons.nightlight_round, (a, _) => SummaryScreen(a), about: 'Sale, munafa, bachat'),
+  AppPage('twin', 'Net band test', Icons.wifi_off, (_, _) => const TwinScreen(), about: 'Do device, ek stock'),
+];
+
 class Home extends StatefulWidget {
   const Home(this.app, {super.key});
   final AppState app;
@@ -80,7 +93,7 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  int index = 0;
+  String id = 'home';
   DateTime? hiddenAt;
   late final AppLifecycleListener _life;
 
@@ -104,50 +117,131 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
-    final app = widget.app;
+    final app = widget.app, owner = app.store.isOwner, isDemo = app.server == null;
     final pages = [
-      if (app.store.isOwner) ('Aaj', Icons.today, TodayScreen(app)),
-      ('Naya bill', Icons.point_of_sale, BillScreen(app)),
-      ('Bills', Icons.receipt_long, BillsScreen(app)),
-      ('Stock', Icons.medication, StockScreen(app)),
-      if (app.store.isOwner) ('Maal aaya', Icons.local_shipping, MaalScreen(app)),
+      for (final p in _pages)
+        if ((owner || p.staff) && (isDemo || !p.demoOnly)) p
     ];
-    final i = index.clamp(0, pages.length - 1);
     final wide = MediaQuery.sizeOf(context).width >= 800;
-    void go(int v) => setState(() => index = v);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(pages[i].$1),
-        actions: [
-          SyncChip(app),
-          IconButton(
+    final tabs = owner && isDemo
+        ? ['home', 'stock', 'bill', 'udhaar', 'more']
+        : [for (final p in pages) p.id];
+    if (id == 'more' ? wide || !tabs.contains(id) : !pages.any((p) => p.id == id)) id = pages.first.id;
+    // A page opened on the computer may not be one of the phone's tabs.
+    if (!wide && !tabs.contains(id)) id = tabs.first;
+
+    void go(String to) {
+      if (wide || tabs.contains(to)) return setState(() => id = to);
+      final page = pages.firstWhere((p) => p.id == to);
+      push(
+          context,
+          ListenableBuilder(
+              listenable: app,
+              builder: (_, _) => Scaffold(appBar: AppBar(title: Text(page.label)), body: page.build(app, go))));
+    }
+
+    final page = pages.where((p) => p.id == id).firstOrNull;
+    final title = switch (id) {
+      'home' => app.store.meta('shop') ?? 'Dukaan',
+      'more' => 'Aur',
+      _ => page!.label,
+    };
+    final bar = AppBar(
+      title: Text(title),
+      actions: [
+        SyncChip(app),
+        IconButton(
             tooltip: 'Settings',
-            icon: const Icon(Icons.settings),
-            onPressed: () => push(context, SettingsScreen(app)),
-          ),
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => push(context, SettingsScreen(app))),
+        const SizedBox(width: 4),
+      ],
+    );
+    final body = KeyedSubtree(
+      key: ValueKey(id),
+      child: page?.build(app, go) ?? _More([for (final p in pages) if (!tabs.contains(p.id)) p], go),
+    );
+    if (wide) {
+      return Scaffold(
+        body: Row(children: [
+          _SideNav(app, pages, id, go),
+          Expanded(child: Scaffold(appBar: bar, body: body)),
+        ]),
+      );
+    }
+    return Scaffold(
+      appBar: bar,
+      body: body,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tabs.indexOf(id),
+        onDestinationSelected: (i) => go(tabs[i]),
+        destinations: [
+          for (final t in tabs)
+            if (t == 'more')
+              const NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'Aur')
+            else
+              NavigationDestination(
+                  icon: Icon(pages.firstWhere((p) => p.id == t).icon), label: pages.firstWhere((p) => p.id == t).label)
         ],
       ),
-      body: Row(children: [
-        if (wide)
-          NavigationRail(
-            labelType: NavigationRailLabelType.all,
-            selectedIndex: i,
-            onDestinationSelected: go,
-            destinations: [
-              for (final (label, icon, _) in pages) NavigationRailDestination(icon: Icon(icon), label: Text(label))
-            ],
-          ),
-        Expanded(child: KeyedSubtree(key: ValueKey(pages[i].$1), child: pages[i].$3)),
-      ]),
-      bottomNavigationBar: wide
-          ? null
-          : NavigationBar(
-              selectedIndex: i,
-              onDestinationSelected: go,
-              destinations: [
-                for (final (label, icon, _) in pages) NavigationDestination(icon: Icon(icon), label: label)
-              ],
-            ),
     );
   }
+}
+
+class _More extends StatelessWidget {
+  const _More(this.pages, this.go);
+  final List<AppPage> pages;
+  final Go go;
+
+  @override
+  Widget build(BuildContext context) => PageList(children: [
+        Panel(children: [
+          for (final p in pages)
+            ListTile(
+              leading: IconBox(p.icon),
+              title: Text(p.label),
+              subtitle: Text(p.about),
+              trailing: const Icon(Icons.chevron_right, color: C.soft),
+              onTap: () => go(p.id),
+            ),
+        ]),
+      ]);
+}
+
+class _SideNav extends StatelessWidget {
+  const _SideNav(this.app, this.pages, this.selected, this.go);
+  final AppState app;
+  final List<AppPage> pages;
+  final String selected;
+  final Go go;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: C.deep,
+        child: SizedBox(
+          width: 224,
+          child: SafeArea(
+            child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18), children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(8, 0, 8, 18),
+                child: Text('Dukaan', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700)),
+              ),
+              for (final p in pages)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    selected: p.id == selected,
+                    selectedTileColor: const Color(0xFF1E5A46),
+                    leading: Icon(p.icon, size: 21, color: p.id == selected ? C.haldi : const Color(0xFFB9D3C6)),
+                    title: Text(p.label,
+                        style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w600)),
+                    onTap: () => go(p.id),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      );
 }

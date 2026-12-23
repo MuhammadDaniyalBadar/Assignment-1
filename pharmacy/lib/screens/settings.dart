@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../demo.dart';
 import '../store.dart';
 import '../ui.dart';
 
@@ -67,7 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           final synced = s.meta('synced_at');
           return Scaffold(
             appBar: AppBar(title: const Text('Settings')),
-            body: ListView(children: [
+            body: PageList(children: [Panel(children: [
               ListTile(
                 leading: const Icon(Icons.person),
                 title: Text('${s.meta('user_name')} (${s.isOwner ? 'maalik' : 'larka'})'),
@@ -86,8 +87,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: const Text('Sync karein')),
                 ),
               if (members != null) ...[
-                const Divider(),
-                ListTile(
+                  ListTile(
                     title: const Text('Dukaan ke log'),
                     trailing: FilledButton(onPressed: addStaff, child: const Text('Larka shamil karein'))),
                 for (final m in members!)
@@ -104,7 +104,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           },
                   ),
               ],
-              const Divider(),
               if (app.hasPin)
                 ListTile(
                     leading: const Icon(Icons.lock),
@@ -113,8 +112,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Navigator.pop(context);
                       app.lock();
                     }),
-              ListTile(leading: const Icon(Icons.logout), title: const Text('Logout'), onTap: logout),
-            ]),
+              if (app.server == null) ...[
+                ListTile(
+                    leading: const Icon(Icons.switch_account),
+                    title: const Text('Maalik ya larka badlein'),
+                    onTap: () {
+                      Navigator.pop(context);
+                      app.signOut();
+                    }),
+                ListTile(
+                    leading: const Icon(Icons.restart_alt),
+                    title: const Text('Namoona dukaan dobara shuru karein'),
+                    subtitle: const Text('Aap ki daali hui entries mit jayengi'),
+                    onTap: () async {
+                      if (!await ask(context, 'Namoona dukaan shuru se bana dein? Aap ki daali hui entries mit jayengi.')) return;
+                      final role = s.meta('role')!;
+                      resetDemo(s);
+                      app.demoUser(role);
+                      if (context.mounted) Navigator.pop(context);
+                    }),
+              ] else
+                ListTile(leading: const Icon(Icons.logout), title: const Text('Logout'), onTap: logout),
+            ])]),
           );
         },
       );

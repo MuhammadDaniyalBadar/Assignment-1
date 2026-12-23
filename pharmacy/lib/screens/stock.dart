@@ -2,40 +2,87 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../store.dart';
+import '../theme.dart';
 import '../ui.dart';
 
-class StockScreen extends StatelessWidget {
+class StockScreen extends StatefulWidget {
   const StockScreen(this.app, {super.key});
   final AppState app;
+  @override
+  State<StockScreen> createState() => _StockScreenState();
+}
+
+class _StockScreenState extends State<StockScreen> {
+  String filter = 'Sab';
 
   @override
   Widget build(BuildContext context) {
-    final owner = app.store.isOwner;
-    final red = Theme.of(context).colorScheme.error;
+    final app = widget.app, owner = app.store.isOwner;
+    final tests = <String, bool Function(Json)>{
+      'Sab': (_) => true,
+      'Kam': (m) => (m['ok'] as int) <= (m['min_qty'] as int),
+      'Kharab': (m) => (m['damaged'] as int) > 0,
+      'Expire': (m) => (m['expired'] as int) > 0,
+    };
+    final all = app.store.stock();
     return Scaffold(
       floatingActionButton: owner
           ? FloatingActionButton.extended(
-              onPressed: () => editMedicine(context, app),
+              backgroundColor: C.deep,
+              foregroundColor: Colors.white,
+              onPressed: () async {
+                if (await editMedicine(context, app) != null && mounted) setState(() {});
+              },
               icon: const Icon(Icons.add),
               label: const Text('Nayi dawa'))
           : null,
-      body: MedicineList(
-        items: app.store.stock(),
-        tile: (m) {
-          final ok = m['ok'] as int, expired = m['expired'] as int, damaged = m['damaged'] as int;
-          return ListTile(
-            title: Text(m['name'] as String),
-            subtitle: Text([
-              if (m['company'] != '') m['company'],
-              'dabba ${rupees(m['pack_price'] as int)}',
-              if (expired != 0) 'expire: $expired',
-              if (damaged != 0) 'kharab: $damaged',
-            ].join('  ')),
-            trailing: Text(quantity(m, ok), style: TextStyle(fontSize: 15, color: ok <= 0 ? red : null)),
-            onTap: owner ? () => push(context, MedicineDetail(app, m['id'] as String)) : null,
-          );
-        },
-      ),
+      body: Column(children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Row(spacing: 8, children: [
+            for (final f in tests.entries)
+              ChoiceChip(
+                label: Text('${f.key} ${all.where(f.value).length}'),
+                selected: filter == f.key,
+                onSelected: (_) => setState(() => filter = f.key),
+              ),
+          ]),
+        ),
+        Expanded(
+          child: MedicineList(
+            items: all.where(tests[filter]!).toList(),
+            tile: (m) {
+              final ok = m['ok'] as int, min = m['min_qty'] as int;
+              final expired = m['expired'] as int, damaged = m['damaged'] as int;
+              final tone = ok <= 0 ? Tone.bad : ok <= min ? Tone.look : Tone.good;
+              return ListTile(
+                leading: IconBox(unitIcon(m['unit']), tone: tone),
+                title: Text(m['name'] as String),
+                subtitle: Text([
+                  if (m['company'] != '') m['company'],
+                  rupees(m['pack_price'] as int),
+                  if (expired != 0) 'expire: $expired',
+                  if (damaged != 0) 'kharab: $damaged',
+                ].join(', ')),
+                trailing: Trail([
+                      Text(quantity(m, ok)),
+                      if (tone != Tone.good) ...[
+                        const SizedBox(height: 3),
+                        Tag(ok <= 0 ? 'Khatam' : 'Kam', tone),
+                      ],
+                    ]),
+                onTap: owner
+                    ? () async {
+                        await push(context, MedicineDetail(app, m['id'] as String));
+                        if (mounted) setState(() {});
+                      }
+                    : null,
+              );
+            },
+          ),
+        ),
+      ]),
     );
   }
 }
@@ -57,11 +104,12 @@ class _MedicineFormState extends State<_MedicineForm> {
   late final pack = TextEditingController(text: '${widget.m?['pack_size'] ?? ''}');
   late final price = TextEditingController(
       text: widget.m == null ? '' : rupees(widget.m!['pack_price'] as int).replaceAll(RegExp('[Rs ,]'), ''));
+  late final min = TextEditingController(text: '${widget.m?['min_qty'] ?? ''}');
   late String unit = widget.m?['unit'] as String? ?? 'goli';
 
   @override
   void dispose() {
-    for (final c in [name, company, pack, price]) {
+    for (final c in [name, company, pack, price, min]) {
       c.dispose();
     }
     super.dispose();
@@ -77,7 +125,8 @@ class _MedicineFormState extends State<_MedicineForm> {
             company: company.text,
             unit: unit,
             packSize: int.tryParse(pack.text) ?? 0,
-            packPrice: parsePaisa(price.text) ?? 0));
+            packPrice: parsePaisa(price.text) ?? 0,
+            minQty: int.tryParse(min.text) ?? 0));
     if (!ok) return;
     widget.app.changed();
     if (mounted) Navigator.pop(context, id);
@@ -102,6 +151,7 @@ class _MedicineFormState extends State<_MedicineForm> {
             ),
             NumberField(pack, 'Ek dabbe mein kitni $unit'),
             NumberField(price, 'Poore dabbe ki bechne ki qeemat (Rs)', decimal: true),
+            NumberField(min, 'Alert jab is se kam ho ($unit)'),
           ]),
         ),
         actions: [
@@ -144,8 +194,8 @@ class _MedicineDetailState extends State<MedicineDetail> {
               if (mounted) setState(() {});
             }),
       ]),
-      body: ListView(children: [
-        const ListTile(title: Text('Batch, jo pehle bikega wo upar')),
+      body: PageList(children: [
+        Panel(title: 'Batch, jo pehle bikega wo upar', children: [
         if (batches.isEmpty) const ListTile(title: Text('Abhi koi maal nahi aaya')),
         for (final b in batches)
           ListTile(
@@ -154,6 +204,7 @@ class _MedicineDetailState extends State<MedicineDetail> {
                 '${b['damaged'] == 0 ? '' : '  kharab: ${b['damaged']}'}  ${b['distributor']}'),
             trailing: OutlinedButton(onPressed: () => count(m, b), child: const Text('Ginti')),
           ),
+        ]),
       ]),
     );
   }

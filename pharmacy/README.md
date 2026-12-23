@@ -1,12 +1,16 @@
-# Dukaan: pharmacy app, Marhala 1
+# Dukaan: pharmacy app
 
-Bill, stock, wapsi aur maal ki entry. Net ke baghair chalti hai, net aane par khud Sync karti hai.
+Bill, stock, wapsi, maal, udhaar, checks, kharcha, expiry aur raat ki summary. Net ke baghair chalti hai.
 
 ## Demo (server ke baghair)
 
     flutter run
 
-Do keys na dein to app demo mein khulti hai: namoona dawaiyan, Sync band.
+Do keys na dein to app demo mein khulti hai: namoona dukaan, 40 din ka hisaab, saari screens.
+Demo mein camera, AI aur phone notification nahi hain, aur asli Sync band hai ("Net band test" screen ek hi device par dikhati hai).
+
+Udhaar, tasveer, order, expiry, checks, kharcha aur summary abhi **sirf demo** mein hain. Server ka `push()` in entries ko abhi nahi leta,
+is liye asli build mein ye screens chhupi rehti hain (`demoOnly` in `lib/main.dart`).
 
 ## Asli dukaan
 
@@ -28,6 +32,8 @@ Key badalne par purani app uninstall karni parti hai, aur us device ke bina Sync
 ## Kaise kaam karti hai
 
 - `lib/store.dart`: device ka register (SQLite). Stock kahin number ki tarah save nahi hota, wo `moves` ka jor hai. Entry aur us ke moves ek hi transaction mein jate hain.
+- `lib/khata.dart`: udhaar, checks, kharcha, order, expiry aur messages ka hisaab.
+- `lib/demo.dart`: namoona dukaan.
 - `lib/sync.dart`: bhejna, lena, aur server ke stock se milana.
 - `supabase/migrations/0001_init.sql`: server. Har entry apni ID se ek hi dafa ginti hai. Larke ko khareed ki qeemat server bhejta hi nahi.
 

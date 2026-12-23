@@ -32,7 +32,8 @@ class AppState extends ChangeNotifier {
   bool unlocked = false, online = false, _syncing = false, _again = false;
   String? syncError;
 
-  bool get signedIn => store.meta('user_id') != null;
+  /// The demo asks on every start whom to be.
+  bool get signedIn => store.meta('user_id') != null && (server != null || unlocked);
   bool get blocked => store.meta('blocked') != null;
 
   @override
@@ -122,7 +123,7 @@ class AppState extends ChangeNotifier {
     store.setMeta('user_id', 'demo');
     store.setMeta('role', role);
     store.setMeta('user_name', role == 'owner' ? 'Maalik' : 'Hamza');
-    store.setMeta('shop', 'Demo dukaan');
+    store.setMeta('shop', 'Demo Medical Store');
     unlocked = true;
     notifyListeners();
   }

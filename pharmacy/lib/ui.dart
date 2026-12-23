@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
 import 'app_state.dart';
+import 'khata.dart';
 import 'store.dart';
+import 'theme.dart';
 
 Future<T?> push<T>(BuildContext context, Widget page) =>
     Navigator.push<T>(context, MaterialPageRoute(builder: (_) => page));
@@ -55,6 +59,266 @@ String dateTime(String iso) {
   return '${two(t.day)}-${two(t.month)}-${t.year}  ${two(t.hour)}:${two(t.minute)}';
 }
 
+/// A white page of the register.
+class Panel extends StatelessWidget {
+  const Panel({super.key, required this.children, this.title, this.action, this.padding = EdgeInsets.zero});
+  final List<Widget> children;
+  final String? title;
+  final Widget? action;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 0, 8),
+              child: Row(children: [
+                Expanded(child: Text(title!, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                ?action,
+              ]),
+            ),
+          Material(
+            color: Colors.white,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16), side: const BorderSide(color: C.line)),
+            child: Padding(
+              padding: padding,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final (i, c) in children.indexed) ...[
+                  if (i > 0 && padding == EdgeInsets.zero) const Divider(indent: 16, endIndent: 16),
+                  c,
+                ],
+              ]),
+            ),
+          ),
+        ]),
+      );
+}
+
+/// A scrolling page, kept to a readable width on a computer.
+class PageList extends StatelessWidget {
+  const PageList({super.key, required this.children, this.width = 760});
+  final List<Widget> children;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (_, box) => ListView(
+          padding: EdgeInsets.fromLTRB(
+              box.maxWidth > width + 32 ? (box.maxWidth - width) / 2 : 16, 8,
+              box.maxWidth > width + 32 ? (box.maxWidth - width) / 2 : 16, 32),
+          children: children,
+        ),
+      );
+}
+
+enum Tone { good, look, bad, quiet }
+
+class Tag extends StatelessWidget {
+  const Tag(this.text, this.tone, {super.key});
+  final String text;
+  final Tone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (tone) {
+      Tone.good => (C.mint, C.deep),
+      Tone.look => (C.haldiBg, C.haldiInk),
+      Tone.bad => (C.redBg, C.red),
+      Tone.quiet => (C.paper, C.soft),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+      child: Text(text,
+          style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w600, fontFeatures: figures)),
+    );
+  }
+}
+
+class IconBox extends StatelessWidget {
+  const IconBox(this.icon, {super.key, this.tone = Tone.good});
+  final IconData icon;
+  final Tone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = switch (tone) {
+      Tone.good => (C.mint, C.green),
+      Tone.look => (C.haldiBg, C.haldiInk),
+      Tone.bad => (C.redBg, C.red),
+      Tone.quiet => (C.paper, C.soft),
+    };
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      child: Icon(icon, color: fg, size: 22),
+    );
+  }
+}
+
+/// Label on the left, amount on the right.
+class AmountRow extends StatelessWidget {
+  const AmountRow(this.label, this.amount, {super.key, this.bold = false, this.color});
+  final String label, amount;
+  final bool bold;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(children: [
+          Expanded(
+              child: Text(label,
+                  style: TextStyle(
+                      fontSize: bold ? 16 : 14.5, color: bold ? C.ink : C.soft, fontWeight: bold ? FontWeight.w700 : null))),
+          Text(amount,
+              style: TextStyle(
+                  fontSize: bold ? 18 : 15, fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                  color: color ?? C.ink, fontFeatures: figures)),
+        ]),
+      );
+}
+
+/// Two lines at the end of a ListTile, made to fit the tile's height.
+class Trail extends StatelessWidget {
+  const Trail(this.children, {super.key});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 140),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: children),
+        ),
+      );
+}
+
+class Empty extends StatelessWidget {
+  const Empty(this.icon, this.text, {super.key});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            IconBox(icon, tone: Tone.quiet),
+            const SizedBox(height: 12),
+            Text(text, textAlign: TextAlign.center, style: const TextStyle(color: C.soft)),
+          ]),
+        ),
+      );
+}
+
+/// WhatsApp's *bold* on screen as bold.
+class _Bubble extends StatelessWidget {
+  const _Bubble(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: const BoxDecoration(
+          color: Color(0xFFE3F7D3),
+          borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(14), bottomLeft: Radius.circular(14), bottomRight: Radius.circular(14)),
+        ),
+        child: Text.rich(
+          TextSpan(children: [
+            for (final (i, part) in text.split('*').indexed)
+              TextSpan(text: part, style: i.isOdd ? const TextStyle(fontWeight: FontWeight.w700) : null)
+          ]),
+          style: const TextStyle(fontSize: 14.5, height: 1.45),
+        ),
+      );
+}
+
+/// Shows a ready message; one button opens WhatsApp with it. True when WhatsApp opened.
+Future<bool> sendMessage(BuildContext context, {required String to, required String text, String phone = ''}) async =>
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(to, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            const Text('Message tayyar hai. WhatsApp mein sirf Send dabana hai.', style: TextStyle(color: C.soft)),
+            const SizedBox(height: 14),
+            Flexible(child: SingleChildScrollView(child: _Bubble(text))),
+            const SizedBox(height: 16),
+            Row(children: [
+              OutlinedButton(
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: text));
+                    toast(context, 'Message copy ho gaya');
+                    Navigator.pop(c, false);
+                  },
+                  child: const Text('Copy')),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.send, size: 18),
+                  label: const Text('WhatsApp par bhejein'),
+                  onPressed: () async {
+                    var ok = false;
+                    try {
+                      ok = await launchUrl(whatsapp(phone, text), mode: LaunchMode.externalApplication);
+                    } on PlatformException {
+                      ok = false;
+                    }
+                    if (!c.mounted) return;
+                    Navigator.pop(c, ok);
+                    if (!ok && context.mounted) toast(context, 'WhatsApp nahi khula. Message copy karke bhejein.');
+                  },
+                ),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    ) ??
+    false;
+
+/// A small form in a sheet; [save] throws [StoreError] to keep it open. True when saved.
+Future<bool> showForm(BuildContext context, String title, List<Widget> fields, void Function() save) async =>
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(c).bottom),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 14, children: [
+            Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+            ...fields,
+            FilledButton(
+                onPressed: () async {
+                  if (await guard(c, (_) => save()) && c.mounted) Navigator.pop(c, true);
+                },
+                child: const Text('Save')),
+          ]),
+        ),
+      ),
+    ) ??
+    false;
+
+IconData unitIcon(Object? unit) => switch (unit) {
+      'bottle' => Icons.medication_liquid,
+      'injection' => Icons.vaccines,
+      'tube' || 'sachet' => Icons.sanitizer,
+      _ => Icons.medication,
+    };
+
 class SyncChip extends StatelessWidget {
   const SyncChip(this.app, {super.key});
   final AppState app;
@@ -69,7 +333,7 @@ class SyncChip extends StatelessWidget {
       _ when app.online => (Icons.cloud_done, 'Sync'),
       _ => (Icons.cloud_off, 'Net nahi'),
     };
-    return ActionChip(avatar: Icon(icon, size: 18), label: Text(text), onPressed: app.sync);
+    return ActionChip(avatar: Icon(icon, size: 17, color: C.green), label: Text(text), onPressed: app.sync);
   }
 }
 
@@ -181,7 +445,7 @@ class _MedicineListState extends State<MedicineList> {
     ];
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: TextField(
           autofocus: widget.autofocus,
           decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Dawa ya company dhoondein'),
@@ -190,8 +454,15 @@ class _MedicineListState extends State<MedicineList> {
       ),
       Expanded(
         child: found.isEmpty
-            ? const Center(child: Text('Koi dawa nahi mili'))
-            : ListView.builder(itemCount: found.length, itemBuilder: (_, i) => widget.tile(found[i])),
+            ? const Empty(Icons.search_off, 'Koi dawa nahi mili')
+            : Material(
+                color: Colors.white,
+                child: ListView.separated(
+                    // Room for the button that floats over the stock list.
+                    padding: const EdgeInsets.only(bottom: 88),
+                    itemCount: found.length,
+                    separatorBuilder: (_, _) => const Divider(indent: 74),
+                    itemBuilder: (_, i) => widget.tile(found[i]))),
       ),
     ]);
   }
