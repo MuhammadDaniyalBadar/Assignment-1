@@ -160,10 +160,9 @@ class _MaalScreenState extends State<MaalScreen> {
       if (purchase)
         NumberField(total, 'Bill par likhi kul raqam (Rs)', decimal: true, onChanged: (_) => change(() {})),
       const SizedBox(height: 12),
-      Row(children: [
-        Expanded(child: Text('Lines ka jor: ${rupees(sum)}', style: Theme.of(context).textTheme.titleMedium)),
-        FilledButton(onPressed: lines.isEmpty ? null : save, child: const Text('Theek hai, stock mein daalein')),
-      ]),
+      Text('Lines ka jor: ${rupees(sum)}', style: Theme.of(context).textTheme.titleMedium),
+      const SizedBox(height: 12),
+      FilledButton(onPressed: lines.isEmpty ? null : save, child: const Text('Theek hai, stock mein daalein')),
     ]);
   }
 }
@@ -216,9 +215,10 @@ class _LineDialogState extends State<_LineDialog> {
       title: Text(widget.m['name'] as String),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
+          if (pack > 1) Text('1 dabba = $pack ${widget.m['unit']}'),
           const SizedBox(height: 2),
           Row(spacing: 12, children: [
-            if (pack > 1) Expanded(child: NumberField(packs, 'Dabba ($pack)', autofocus: true)),
+            if (pack > 1) Expanded(child: NumberField(packs, 'Dabba', autofocus: true)),
             Expanded(child: NumberField(loose, '${widget.m['unit']}', autofocus: pack == 1)),
           ]),
           Row(spacing: 12, children: [

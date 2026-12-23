@@ -119,10 +119,10 @@ class AppState extends ChangeNotifier {
   static const _noNet = 'Pehli dafa login ke liye net chahiye';
 
   void demoUser(String role) {
-    store.setUser({
-      'user_id': 'demo-$role', 'role': role, 'shop': 'Demo dukaan', 'shop_id': 'demo',
-      'name': role == 'owner' ? 'Maalik' : 'Hamza',
-    });
+    store.setMeta('user_id', 'demo');
+    store.setMeta('role', role);
+    store.setMeta('user_name', role == 'owner' ? 'Maalik' : 'Hamza');
+    store.setMeta('shop', 'Demo dukaan');
     unlocked = true;
     notifyListeners();
   }

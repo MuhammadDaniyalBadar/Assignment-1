@@ -558,6 +558,10 @@ class Store {
         if ((meta('shop_id') ?? me['shop_id']) != me['shop_id']) {
           throw StoreError('Is device mein doosri dukaan ka hisaab hai. Pehle logout karein.');
         }
+        // The server takes someone else's entries only from the owner.
+        if (meta('user_id') != null && meta('user_id') != me['user_id'] && me['role'] != 'owner' && unsynced > 0) {
+          throw StoreError('${meta('user_name')} ke $unsynced entries Sync hona baqi hain. Pehle wo ya maalik login kare.');
+        }
         if (meta('user_id') != me['user_id'] || meta('role') != me['role']) setMeta('cursor', '0');
         for (final k in ['user_id', 'role', 'shop', 'shop_id']) {
           setMeta(k, me[k] as String);

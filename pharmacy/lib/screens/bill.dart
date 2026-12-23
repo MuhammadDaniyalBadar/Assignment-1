@@ -77,7 +77,7 @@ class _BillScreenState extends State<BillScreen> {
           enabled: ok > 0,
           title: Text(m['name'] as String),
           subtitle: Text(ok > 0 ? 'Stock: ${quantity(m, ok)}' : 'Stock khatam'),
-          trailing: Text(inBill != null ? quantity(m, inBill) : rupees(m['pack_price'] as int)),
+          trailing: Text(inBill != null ? quantity(m, inBill) : '${m['pack_size'] == 1 ? '' : 'dabba '}${rupees(m['pack_price'] as int)}'),
           selected: inBill != null,
           onTap: () => pick(m),
         );

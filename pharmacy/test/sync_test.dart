@@ -221,6 +221,10 @@ void main() {
     await shop.owner.call('set_member_active', {'p_user': shop.staff.user, 'p_active': false});
     await expectLater(syncOnce(a, shop.staff), throwsA(isA<ServerException>()));
     expect(a.unsynced, 1);
+    final code = await shop.owner.call('create_join_code', {'p_name': 'Bilal'});
+    final bilal = PgServer(db, const Uuid().v4());
+    await bilal.call('join_shop', {'p_code': '$code'});
+    await expectLater(syncOnce(a, bilal), throwsA(isA<StoreError>()));
     await syncOnce(a, shop.owner);
     expect(await serverStock(), 995);
   });

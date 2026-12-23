@@ -135,7 +135,7 @@ class _QuantityDialogState extends State<QuantityDialog> {
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           if (pack > 1) ...[
-            Expanded(child: NumberField(packs, 'Dabba ($pack)', onSubmitted: done, onChanged: (_) => setState(() {}))),
+            Expanded(child: NumberField(packs, 'Dabba', onSubmitted: done, onChanged: (_) => setState(() {}))),
             const SizedBox(width: 12),
           ],
           Expanded(
@@ -144,7 +144,7 @@ class _QuantityDialogState extends State<QuantityDialog> {
         ]),
         const SizedBox(height: 12),
         Text(
-          tooMany ? 'Sirf ${quantity(m, widget.max!)} hai' : 'Kul: $total ${m['unit']}',
+          tooMany ? 'Sirf ${quantity(m, widget.max!)} hai' : '${pack > 1 ? '1 dabba = $pack ${m['unit']}\n' : ''}Kul: $total ${m['unit']}',
           style: tooMany ? TextStyle(color: Theme.of(context).colorScheme.error) : null,
         ),
       ]),
