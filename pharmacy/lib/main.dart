@@ -1,12 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide AuthState;
 
 import 'app_state.dart';
 import 'demo.dart';
+import 'lang.dart';
 import 'screens/bill.dart';
 import 'screens/bills.dart';
 import 'screens/khata.dart';
@@ -41,13 +43,17 @@ class PharmacyApp extends StatelessWidget {
   final AppState app;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-        title: 'Dukaan',
-        debugShowCheckedModeBanner: false,
-        theme: theme,
-        home: ListenableBuilder(
-          listenable: app,
-          builder: (context, _) => switch (app) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: app,
+        builder: (context, _) => MaterialApp(
+          title: 'Dukaan',
+          debugShowCheckedModeBanner: false,
+          theme: theme,
+          // Urdu also turns the screen right to left.
+          locale: Locale(lang == 'ur' ? 'ur' : 'en'),
+          supportedLocales: const [Locale('en'), Locale('ur')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: switch (app) {
             _ when !app.signedIn || app.blocked => LoginScreen(app, demo: app.server == null),
             _ when app.unlocked => Home(app),
             _ => PinScreen(app),
@@ -59,8 +65,10 @@ class PharmacyApp extends StatelessWidget {
 typedef Go = void Function(String page);
 
 class AppPage {
-  const AppPage(this.id, this.label, this.icon, this.build, {this.staff = false, this.demoOnly = true, this.about = ''});
-  final String id, label, about;
+  const AppPage(this.id, this._label, this.icon, this.build, {this.staff = false, this.demoOnly = true, this._about = ''});
+  final String id, _label, _about;
+  String get label => tr(_label);
+  String get about => tr(_about);
   final IconData icon;
   final Widget Function(AppState app, Go go) build;
   final bool staff, demoOnly;
@@ -82,7 +90,7 @@ final _pages = [
   AppPage('cheque', 'Checks', Icons.account_balance, (a, _) => ChequeScreen(a), about: 'Clearing se pehle alert'),
   AppPage('kharcha', 'Kharcha', Icons.payments, (a, _) => KharchaScreen(a), about: 'Ghar, larke aur dukaan'),
   AppPage('summary', 'Raat ki summary', Icons.nightlight_round, (a, _) => SummaryScreen(a), about: 'Sale, munafa, bachat'),
-  AppPage('twin', 'Net band test', Icons.wifi_off, (_, _) => const TwinScreen(), about: 'Do device, ek stock'),
+  AppPage('twin', 'Net band test', Icons.wifi_off, (_, _) => TwinScreen(key: ValueKey(lang)), about: 'Do device, ek stock'),
 ];
 
 class Home extends StatefulWidget {
@@ -142,8 +150,8 @@ class _HomeState extends State<Home> {
 
     final page = pages.where((p) => p.id == id).firstOrNull;
     final title = switch (id) {
-      'home' => app.store.meta('shop') ?? 'Dukaan',
-      'more' => 'Aur',
+      'home' => tr(app.store.meta('shop') ?? 'Dukaan'),
+      'more' => tr('Aur'),
       _ => page!.label,
     };
     final bar = AppBar(
@@ -151,7 +159,7 @@ class _HomeState extends State<Home> {
       actions: [
         SyncChip(app),
         IconButton(
-            tooltip: 'Settings',
+            tooltip: tr('Settings'),
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => push(context, SettingsScreen(app))),
         const SizedBox(width: 4),
@@ -178,7 +186,7 @@ class _HomeState extends State<Home> {
         destinations: [
           for (final t in tabs)
             if (t == 'more')
-              const NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'Aur')
+              NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: tr('Aur'))
             else
               NavigationDestination(
                   icon: Icon(pages.firstWhere((p) => p.id == t).icon), label: pages.firstWhere((p) => p.id == t).label)
@@ -222,9 +230,9 @@ class _SideNav extends StatelessWidget {
           width: 224,
           child: SafeArea(
             child: ListView(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18), children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(8, 0, 8, 18),
-                child: Text('Dukaan', style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 18),
+                child: Text(brand, style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700)),
               ),
               for (final p in pages)
                 Padding(

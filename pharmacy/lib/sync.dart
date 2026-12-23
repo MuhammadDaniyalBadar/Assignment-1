@@ -1,3 +1,4 @@
+import 'lang.dart';
 import 'store.dart';
 
 /// The server calls the app needs. Supabase in the app, plain Postgres in tests.
@@ -23,7 +24,7 @@ Future<void> syncOnce(Store store, Server server) async {
       store.markRejected(id, error);
       final e = batch.firstWhere((e) => e['id'] == id);
       if (e['kind'] != 'alert') {
-        store.addAlert('Server ne ${e['body']['number'] ?? e['kind']} nahi liya ($error).');
+        store.addAlert(tr('Server ne {0} nahi liya ({1}).', [e['body']['number'] ?? e['kind'], error]));
       }
     }
   }
@@ -35,7 +36,7 @@ Future<void> syncOnce(Store store, Server server) async {
     if (store.unsynced == 0) store.setMeta('last_diff', null);
   } else if (store.meta('last_diff') != diff) {
     store.setMeta('last_diff', diff);
-    store.addAlert('${store.meta('device_code')}: device aur server ka stock barabar nahi ($diff).');
+    store.addAlert(tr('{0}: device aur server ka stock barabar nahi ({1}).', [store.meta('device_code'), diff]));
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../khata.dart';
+import '../lang.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -16,18 +17,18 @@ class ChequeScreen extends StatelessWidget {
     final list = app.store.cheques();
     return PageList(children: [
       Panel(padding: const EdgeInsets.all(20), children: [
-        Text('${list.length} check baqi', style: const TextStyle(color: C.soft)),
+        Text(tr('{0} check baqi', [list.length]), style: const TextStyle(color: C.soft)),
         Text(rupees(list.fold(0, (a, c) => a + (c['amount'] as int))),
             style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, fontFeatures: figures)),
         const SizedBox(height: 14),
         Row(spacing: 12, children: [
-          Expanded(child: FilledButton(onPressed: () => _add(context), child: const Text('Naya check'))),
-          Expanded(child: OutlinedButton(onPressed: () => _holiday(context), child: const Text('Bank ki chutti'))),
+          Expanded(child: FilledButton(onPressed: () => _add(context), child: Text(tr('Naya check')))),
+          Expanded(child: OutlinedButton(onPressed: () => _holiday(context), child: Text(tr('Bank ki chutti')))),
         ]),
       ]),
-      if (list.isEmpty) const Empty(Icons.account_balance, 'Koi check baqi nahi'),
+      if (list.isEmpty) Empty(Icons.account_balance, tr('Koi check baqi nahi')),
       for (final c in list) _card(context, c),
-      for (final h in app.store.holidays().entries) Text('Chutti: ${h.value}, ${h.key}', style: const TextStyle(color: C.soft)),
+      for (final h in app.store.holidays().entries) Text(tr('Chutti: {0}, {1}', [tr(h.value), h.key]), style: const TextStyle(color: C.soft)),
     ]);
   }
 
@@ -51,38 +52,37 @@ class ChequeScreen extends StatelessWidget {
       ]),
       const SizedBox(height: 12),
       Wrap(spacing: 8, runSpacing: 8, children: [
-        Tag(days < 0 ? 'Tareekh guzar gayi' : days == 0 ? 'Aaj clear hoga' : '$days din baqi',
+        Tag(days < 0 ? tr('Tareekh guzar gayi') : days == 0 ? tr('Aaj clear hoga') : tr('{0} din baqi', [days]),
             days < 0 ? Tone.bad : days < 4 ? Tone.look : Tone.quiet),
-        Tag('Clearing ${dayName(clear)} ${dayMonth(clear)}', Tone.good),
+        Tag(tr('Clearing {0} {1}', [dayName(clear), dayMonth(clear)]), Tone.good),
       ]),
       if (moved)
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Text('Check par ${dayName(written)} ${dayMonth(written)} hai. Bank band hoga, is liye agla kaam ka din.',
+          child: Text(tr('Check par {0} {1} hai. Bank band hoga, is liye agla kaam ka din.', [dayName(written), dayMonth(written)]),
               style: const TextStyle(color: C.haldiInk)),
         ),
       const SizedBox(height: 12),
-      _alert('${dayName(bank)} ${dayMonth(bank)}, din 11 baje', 'Bank khula hai, paise dekh lein'),
-      _alert('${dayMonth(clear)} shuru hote hi, raat 12 baje', 'Aaj ${rupees(c['amount'] as int)} clear honge'),
+      _alert(tr('{0} {1}, din 11 baje', [dayName(bank), dayMonth(bank)]), tr('Bank khula hai, paise dekh lein')),
+      _alert(tr('{0} shuru hote hi, raat 12 baje', [dayMonth(clear)]), tr('Aaj {0} clear honge', [rupees(c['amount'] as int)])),
       const SizedBox(height: 10),
       Row(spacing: 12, children: [
         Expanded(
           child: OutlinedButton(
               onPressed: () => sendMessage(context,
-                  to: 'Check ki yaad-dihani',
-                  text: '*Check clear hone wala hai*\n\n${c['payee']}: ${rupees(c['amount'] as int)}\n'
-                      '${c['bank']} ${c['number']}\n${dayName(clear)} ${dayMonth(clear)}\n\nAccount mein paise dekh lein.'),
-              child: const Text('Message')),
+                  to: tr('Check ki yaad-dihani'),
+                  text: tr('*Check clear hone wala hai*\n\n{0}: {1}\n{2} {3}\n{4} {5}\n\nAccount mein paise dekh lein.', [c['payee'], rupees(c['amount'] as int), c['bank'], c['number'], dayName(clear), dayMonth(clear)])),
+              child: Text(tr('Message'))),
         ),
         Expanded(
           child: FilledButton(
               onPressed: () async {
-                if (await ask(context, '${c['payee']} ka ${rupees(c['amount'] as int)} ka check clear ho gaya?')) {
+                if (await ask(context, tr('{0} ka {1} ka check clear ho gaya?', [c['payee'], rupees(c['amount'] as int)]))) {
                   app.store.record('cheque_done', {'ref': c['entry']});
                   app.changed();
                 }
               },
-              child: const Text('Clear ho gaya')),
+              child: Text(tr('Clear ho gaya'))),
         ),
       ]),
     ]);
@@ -104,13 +104,13 @@ class ChequeScreen extends StatelessWidget {
   Future<void> _add(BuildContext context) async {
     final payee = TextEditingController(), number = TextEditingController(), amount = TextEditingController();
     DateTime? date;
-    if (await showForm(context, 'Naya check', [
-      TextField(controller: payee, autofocus: true, decoration: const InputDecoration(labelText: 'Kis ko diya')),
-      NumberField(amount, 'Raqam (Rs)', decimal: true),
-      NumberField(number, 'Check number'),
-      DateField('Check ki tareekh', app.store.clock(), (d) => date = d),
+    if (await showForm(context, tr('Naya check'), [
+      TextField(controller: payee, autofocus: true, decoration: InputDecoration(labelText: tr('Kis ko diya'))),
+      NumberField(amount, tr('Raqam (Rs)'), decimal: true),
+      NumberField(number, tr('Check number')),
+      DateField(tr('Check ki tareekh'), app.store.clock(), (d) => date = d),
     ], () {
-      if (date == null) throw StoreError('Check ki tareekh chunein');
+      if (date == null) throw StoreError(tr('Check ki tareekh chunein'));
       app.store.saveCheque(
           bank: 'UBL', number: number.text, payee: payee.text, amount: parsePaisa(amount.text) ?? 0, date: date!);
     })) {
@@ -121,11 +121,11 @@ class ChequeScreen extends StatelessWidget {
   Future<void> _holiday(BuildContext context) async {
     final name = TextEditingController();
     DateTime? date;
-    if (await showForm(context, 'Bank ki chutti', [
-      TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Kaunsi chutti (jaise Eid)')),
-      DateField('Tareekh', app.store.clock(), (d) => date = d),
+    if (await showForm(context, tr('Bank ki chutti'), [
+      TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: tr('Kaunsi chutti (jaise Eid)'))),
+      DateField(tr('Tareekh'), app.store.clock(), (d) => date = d),
     ], () {
-      if (date == null || name.text.trim().isEmpty) throw StoreError('Naam aur tareekh dono chahiye');
+      if (date == null || name.text.trim().isEmpty) throw StoreError(tr('Naam aur tareekh dono chahiye'));
       app.store.record('holiday', {'name': name.text.trim(), 'date': ymd(date!)});
     })) {
       app.changed();
@@ -148,7 +148,7 @@ class _DateFieldState extends State<DateField> {
   @override
   Widget build(BuildContext context) => OutlinedButton.icon(
         icon: const Icon(Icons.calendar_today, size: 18),
-        label: Text(date == null ? widget.label : '${dayName(date!)}, ${dayMonth(date!)} ${date!.year}'),
+        label: Text(date == null ? widget.label : '${dayName(date!)}${tr(', ')}${dayMonth(date!)} ${date!.year}'),
         onPressed: () async {
           final d = await showDatePicker(
               context: context,
@@ -177,23 +177,23 @@ class _OrderScreenState extends State<OrderScreen> {
   @override
   Widget build(BuildContext context) {
     final orders = widget.app.store.toOrder();
-    if (orders.isEmpty) return const Empty(Icons.task_alt, 'Koi dawa kam nahi. Abhi order ki zaroorat nahi.');
+    if (orders.isEmpty) return Empty(Icons.task_alt, tr('Koi dawa kam nahi. Abhi order ki zaroorat nahi.'));
     int n(Json m) => packs[m['id']] ?? m['packs'] as int;
     return PageList(children: [
       for (final MapEntry(key: distributor, value: lines) in orders.entries)
-        Panel(title: distributor, action: Tag('${lines.length} kam', Tone.look), children: [
+        Panel(title: distributor, action: Tag(tr('{0} kam', [lines.length]), Tone.look), children: [
           for (final m in lines)
             ListTile(
               title: Text(m['name'] as String),
-              subtitle: Text('Bacha hai: ${quantity(m, m['ok'] as int)}'),
+              subtitle: Text(tr('Bacha hai: {0}', [quantity(m, m['ok'] as int)])),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 IconButton(
-                    tooltip: 'Kam',
+                    tooltip: tr('Kam karein'),
                     onPressed: n(m) == 0 ? null : () => setState(() => packs[m['id'] as String] = n(m) - 1),
                     icon: const Icon(Icons.remove_circle_outline)),
                 SizedBox(width: 30, child: Text('${n(m)}', textAlign: TextAlign.center)),
                 IconButton(
-                    tooltip: 'Zyada',
+                    tooltip: tr('Zyada karein'),
                     onPressed: () => setState(() => packs[m['id'] as String] = n(m) + 1),
                     icon: const Icon(Icons.add_circle_outline)),
               ]),
@@ -202,11 +202,11 @@ class _OrderScreenState extends State<OrderScreen> {
             padding: const EdgeInsets.all(14),
             child: FilledButton.icon(
               icon: const Icon(Icons.send, size: 18),
-              label: const Text('Order bhejein'),
+              label: Text(tr('Order bhejein')),
               onPressed: lines.every((m) => n(m) == 0)
                   ? null
                   : () => sendMessage(context,
-                      to: '$distributor ka order',
+                      to: tr('{0} ka order', [distributor]),
                       text: widget.app.store.orderMessage(
                           distributor, [for (final m in lines) if (n(m) > 0) {...m, 'packs': n(m)}])),
             ),
@@ -229,28 +229,28 @@ class ExpiryScreen extends StatelessWidget {
       if ((b['left'] as int) >= 0) byDistributor.putIfAbsent(b['distributor'] as String, () => []).add(b);
     }
     final groups = [
-      ('Expire ho chuki', Tone.bad, all.where((b) => (b['left'] as int) < 0)),
-      ('1 mahine mein', Tone.bad, all.where((b) => (b['left'] as int) >= 0 && (b['left'] as int) <= 1)),
-      ('3 mahine mein', Tone.look, all.where((b) => (b['left'] as int) > 1 && (b['left'] as int) <= 3)),
-      ('6 mahine mein', Tone.quiet, all.where((b) => (b['left'] as int) > 3)),
+      (tr('Expire ho chuki'), Tone.bad, all.where((b) => (b['left'] as int) < 0)),
+      (tr('1 mahine mein'), Tone.bad, all.where((b) => (b['left'] as int) >= 0 && (b['left'] as int) <= 1)),
+      (tr('3 mahine mein'), Tone.look, all.where((b) => (b['left'] as int) > 1 && (b['left'] as int) <= 3)),
+      (tr('6 mahine mein'), Tone.quiet, all.where((b) => (b['left'] as int) > 3)),
     ];
     return PageList(children: [
       Panel(padding: const EdgeInsets.all(20), children: [
-        const Text('6 mahine mein expire hone wala maal', style: TextStyle(color: C.soft)),
+        Text(tr('6 mahine mein expire hone wala maal'), style: TextStyle(color: C.soft)),
         Text(rupees(all.fold(0, (a, b) => a + (b['value'] as int))),
             style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, fontFeatures: figures)),
-        const Text('Khareed ki qeemat par', style: TextStyle(color: C.soft, fontSize: 13.5)),
+        Text(tr('Khareed ki qeemat par'), style: TextStyle(color: C.soft, fontSize: 13.5)),
         const SizedBox(height: 14),
         Wrap(spacing: 10, runSpacing: 10, children: [
           for (final MapEntry(key: d, value: list) in byDistributor.entries)
             FilledButton.icon(
                 icon: const Icon(Icons.send, size: 18),
-                label: Text('$d ko list'),
+                label: Text(tr('{0} ko list', [d])),
                 onPressed: () =>
-                    sendMessage(context, to: '$d ko expiry list', text: app.store.expiryMessage(d, list))),
+                    sendMessage(context, to: tr('{0} ko expiry list', [d]), text: app.store.expiryMessage(d, list))),
         ]),
       ]),
-      if (all.isEmpty) const Empty(Icons.task_alt, '6 mahine tak koi dawa expire nahi'),
+      if (all.isEmpty) Empty(Icons.task_alt, tr('6 mahine tak koi dawa expire nahi')),
       for (final (title, tone, list) in groups)
         if (list.isNotEmpty)
           Panel(title: title, children: [
@@ -258,7 +258,7 @@ class ExpiryScreen extends StatelessWidget {
               ListTile(
                 leading: IconBox(unitIcon(b['unit']), tone: tone),
                 title: Text(b['name'] as String),
-                subtitle: Text('${b['distributor']}, batch ${b['batch_no']}\n${quantity(b, b['ok'] as int)}'),
+                subtitle: Text(tr('{0}, batch {1}\n{2}', [b['distributor'], b['batch_no'], quantity(b, b['ok'] as int)])),
                 trailing: Tag(b['expiry'] as String, tone),
               ),
           ]),
@@ -285,34 +285,34 @@ class _SummaryScreenState extends State<SummaryScreen> {
     return PageList(children: [
       SegmentedButton(
         showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: 0, label: Text('Aaj')),
-          ButtonSegment(value: 1, label: Text('Kal')),
-          ButtonSegment(value: 2, label: Text('Parson')),
+        segments: [
+          ButtonSegment(value: 0, label: Text(tr('Aaj'))),
+          ButtonSegment(value: 1, label: Text(tr('Kal'))),
+          ButtonSegment(value: 2, label: Text(tr('Parson'))),
         ],
         selected: {back},
         onSelectionChanged: (v) => setState(() => back = v.first),
       ),
       const SizedBox(height: 16),
       Panel(padding: const EdgeInsets.all(20), children: [
-        Text('${dayName(day)}, ${dayMonth(day)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        const Text('Raat 2 baje se agli raat 2 baje tak', style: TextStyle(color: C.soft, fontSize: 13.5)),
+        Text('${dayName(day)}${tr(', ')}${dayMonth(day)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        Text(tr('Raat 2 baje se agli raat 2 baje tak'), style: TextStyle(color: C.soft, fontSize: 13.5)),
         const SizedBox(height: 12),
-        AmountRow('Sale (${s['bills']} bill)', rupees(s['sale'] as int)),
-        AmountRow('Naqd', rupees(s['naqd'] as int)),
-        AmountRow('Udhaar', rupees(s['udhaar'] as int)),
-        AmountRow('Udhaar wapas mila', rupees(s['received'] as int)),
+        AmountRow(tr('Sale ({0} bill)', [s['bills']]), rupees(s['sale'] as int)),
+        AmountRow(tr('Naqd'), rupees(s['naqd'] as int)),
+        AmountRow(tr('Udhaar'), rupees(s['udhaar'] as int)),
+        AmountRow(tr('Udhaar wapas mila'), rupees(s['received'] as int)),
         const Divider(height: 18),
-        AmountRow('Munafa', rupees(s['profit'] as int)),
-        AmountRow('Dukaan ka kharcha', '- ${rupees(s['kharcha'] as int)}'),
+        AmountRow(tr('Munafa'), rupees(s['profit'] as int)),
+        AmountRow(tr('Dukaan ka kharcha'), rupees(-(s['kharcha'] as int))),
         const Divider(height: 18),
-        AmountRow('Bachat', rupees(s['bachat'] as int),
+        AmountRow(tr('Bachat'), rupees(s['bachat'] as int),
             bold: true, color: (s['bachat'] as int) < 0 ? C.red : C.green),
         const SizedBox(height: 16),
         FilledButton.icon(
             icon: const Icon(Icons.send, size: 18),
-            label: const Text('Summary bhejein'),
-            onPressed: () => sendMessage(context, to: 'Raat ki summary', text: store.summaryMessage(day))),
+            label: Text(tr('Summary bhejein')),
+            onPressed: () => sendMessage(context, to: tr('Raat ki summary'), text: store.summaryMessage(day))),
       ]),
     ]);
   }

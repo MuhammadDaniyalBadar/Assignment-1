@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../lang.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -22,13 +23,13 @@ class _BillsScreenState extends State<BillsScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: TextField(
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Bill number ya customer'),
+          decoration: InputDecoration(prefixIcon: Icon(Icons.search), labelText: tr('Bill number ya customer')),
           onChanged: (v) => setState(() => search = v),
         ),
       ),
       Expanded(
         child: bills.isEmpty
-            ? const Empty(Icons.receipt_long, 'Koi bill nahi')
+            ? Empty(Icons.receipt_long, tr('Koi bill nahi'))
             : Material(
                 color: Colors.white,
                 child: ListView.separated(
@@ -40,7 +41,7 @@ class _BillsScreenState extends State<BillsScreen> {
                     leading: IconBox(b['payment'] == 'udhaar' ? Icons.menu_book : Icons.receipt_long,
                         tone: b['payment'] == 'udhaar' ? Tone.look : Tone.good),
                     title: Text('${b['number']}${b['customer'] == '' ? '' : '  ${b['customer']}'}'),
-                    subtitle: Text('${dateTime(b['at'] as String)}  ${b['author_name']}  ${b['payment']}'),
+                    subtitle: Text('${dateTime(b['at'] as String)}  ${tr(b['author_name'] as String)}  ${tr(b['payment'] as String)}'),
                     trailing: Text(rupees(b['total'] as int)),
                     onTap: () => push(context, BillDetail(widget.app, e['id'] as String)),
                   );
@@ -77,36 +78,36 @@ class _BillDetailState extends State<BillDetail> {
     });
     widget.app.changed();
     if (!mounted) return;
-    final what = b['payment'] == 'udhaar' ? 'udhaar se kam' : 'customer ko wapas';
-    await ask(context, 'Wapsi ${b['number']} save ho gayi.\n\n${rupees(b['total'] as int)} $what karein.',
-        yes: 'Theek hai', no: null);
+    final what = b['payment'] == 'udhaar' ? tr('udhaar se kam') : tr('customer ko wapas');
+    await ask(context, tr('Wapsi {0} save ho gayi.\n\n{1} {2} karein.', [b['number'], rupees(b['total'] as int), what]),
+        yes: tr('Theek hai'), canRefuse: false);
   }
 
   @override
   Widget build(BuildContext context) {
     final b = widget.app.store.entry(widget.id)['body'] as Json;
     return Scaffold(
-      appBar: AppBar(title: Text('Bill ${b['number']}')),
+      appBar: AppBar(title: Text(tr('Bill {0}', [b['number']]))),
       body: PageList(children: [
         Panel(padding: const EdgeInsets.all(20), children: [
           Row(children: [
             Expanded(
                 child: Text(rupees(b['total'] as int),
                     style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700, fontFeatures: figures))),
-            Tag(b['payment'] == 'udhaar' ? 'Udhaar' : 'Naqd', b['payment'] == 'udhaar' ? Tone.look : Tone.good),
+            Tag(b['payment'] == 'udhaar' ? tr('Udhaar') : tr('Naqd'), b['payment'] == 'udhaar' ? Tone.look : Tone.good),
           ]),
           const SizedBox(height: 6),
-          Text('${dateTime(b['at'] as String)}  ${b['author_name']}  ${b['customer']}',
+          Text('${dateTime(b['at'] as String)}  ${tr(b['author_name'] as String)}  ${b['customer']}',
               style: const TextStyle(color: C.soft)),
         ]),
-        Panel(title: 'Dawaiyan', children: [for (final l in widget.app.store.billLines(widget.id)) _line(l)]),
+        Panel(title: tr('Dawaiyan'), children: [for (final l in widget.app.store.billLines(widget.id)) _line(l)]),
       ]),
       bottomNavigationBar: back.isEmpty
           ? null
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: FilledButton(onPressed: save, child: const Text('Wapsi save')),
+                child: FilledButton(onPressed: save, child: Text(tr('Wapsi save'))),
               ),
             ),
     );
@@ -119,23 +120,23 @@ class _BillDetailState extends State<BillDetail> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       ListTile(
         title: Text(l['name'] as String),
-        subtitle: Text('${quantity(l, sold)}${returned > 0 ? '  (${quantity(l, returned)} wapas)' : ''}'
+        subtitle: Text('${quantity(l, sold)}${returned > 0 ? tr('  ({0} wapas)', [quantity(l, returned)]) : ''}'
             '\n${rupees(l['amount'] as int)}'),
         trailing: left <= 0
-            ? const Text('Poora wapas')
+            ? Text(tr('Poora wapas'))
             : OutlinedButton(
                 onPressed: () async {
-                  final q = await askQuantity(context, l, initial: back[id] ?? left, max: left, title: 'Kitni wapas?');
+                  final q = await askQuantity(context, l, initial: back[id] ?? left, max: left, title: tr('Kitni wapas?'));
                   if (q != null) setState(() => back[id] = q);
                 },
-                child: Text(back[id] == null ? 'Wapsi' : 'Wapas: ${quantity(l, back[id]!)}'),
+                child: Text(back[id] == null ? tr('Wapsi') : tr('Wapas: {0}', [quantity(l, back[id]!)])),
               ),
       ),
       if (back[id] != null)
         CheckboxListTile(
           dense: true,
           controlAffinity: ListTileControlAffinity.leading,
-          title: const Text('Dawa kharab hai, bechne wale stock mein na daalein'),
+          title: Text(tr('Dawa kharab hai, bechne wale stock mein na daalein')),
           value: damaged.contains(id),
           onChanged: (v) => setState(() => v! ? damaged.add(id) : damaged.remove(id)),
         ),

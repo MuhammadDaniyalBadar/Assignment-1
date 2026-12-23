@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../demo.dart';
+import '../lang.dart';
 import '../store.dart';
 import '../sync.dart';
 import '../theme.dart';
@@ -81,7 +82,7 @@ class _TwinScreenState extends State<TwinScreen> {
     final waiting = devices.fold(0, (a, d) => a + d.$2.unsynced);
     final cards = [for (final (link, store) in devices) Expanded(child: _device(link, store))];
     return PageList(children: [
-      const Text('Net band karein, dono se bechein, phir net on karein. Stock dono par khud barabar ho jata hai.',
+      Text(tr('Net band karein, dono se bechein, phir net on karein. Stock dono par khud barabar ho jata hai.'),
           style: TextStyle(fontSize: 16, height: 1.45)),
       const SizedBox(height: 16),
       Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: cards),
@@ -91,8 +92,8 @@ class _TwinScreenState extends State<TwinScreen> {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Server ka stock', style: TextStyle(color: C.soft)),
-              Text(waiting == 0 ? 'Sab ka hisaab barabar hai' : '$waiting bill abhi raaste mein hain',
+              Text(tr('Server ka stock'), style: TextStyle(color: C.soft)),
+              Text(waiting == 0 ? tr('Sab ka hisaab barabar hai') : tr('{0} bill abhi raaste mein hain', [waiting]),
                   style: const TextStyle(fontWeight: FontWeight.w600)),
             ]),
           ),
@@ -105,41 +106,41 @@ class _TwinScreenState extends State<TwinScreen> {
             setState(() => ready = false);
             start();
           },
-          child: const Text('Dobara shuru karein')),
+          child: Text(tr('Dobara shuru karein'))),
       const SizedBox(height: 14),
-      const Text(
-          'Yahan do device ek hi screen par dikhaye gaye hain. Bill, stock aur Sync ka code asli hai, server namoone ka hai.',
+      Text(
+          tr('Yahan do device ek hi screen par dikhaye gaye hain. Bill, stock aur Sync ka code asli hai, server namoone ka hai.'),
           style: TextStyle(color: C.soft, fontSize: 13.5)),
     ]);
   }
 
   Widget _device(DemoLink link, Store store) => Panel(padding: const EdgeInsets.all(16), children: [
-        Text(link.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(tr(link.name), style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 10),
-        const Text('Panadol stock', style: TextStyle(color: C.soft, fontSize: 13)),
+        Text(tr('Panadol stock'), style: TextStyle(color: C.soft, fontSize: 13)),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 200),
           child: Align(
             key: ValueKey(stockOf(store)),
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text('${stockOf(store)}',
                 style: const TextStyle(fontSize: 44, height: 1.15, fontWeight: FontWeight.w700, fontFeatures: figures)),
           ),
         ),
         Align(
-          alignment: Alignment.centerLeft,
-          child: Tag(store.unsynced == 0 ? 'Sync ho gaya' : '${store.unsynced} bill baqi',
+          alignment: AlignmentDirectional.centerStart,
+          child: Tag(store.unsynced == 0 ? tr('Sync ho gaya') : tr('{0} bill baqi', [store.unsynced]),
               store.unsynced == 0 ? Tone.good : Tone.look),
         ),
         const SizedBox(height: 12),
         for (final n in [5, 3])
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: FilledButton(onPressed: () => act(() => store.sell({med: n})), child: Text('$n bechein')),
+            child: FilledButton(onPressed: () => act(() => store.sell({med: n})), child: Text(tr('{0} bechein', [n]))),
           ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text(link.online ? 'Net on' : 'Net band'),
+          title: Text(link.online ? tr('Net on') : tr('Net band')),
           value: link.online,
           onChanged: (v) => act(() => link.online = v),
         ),

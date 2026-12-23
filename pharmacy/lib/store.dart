@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:uuid/uuid.dart';
 
+import 'lang.dart';
+
 typedef Json = Map<String, dynamic>;
 
 /// A rule was broken; [message] is shown to the person as it is.
@@ -116,7 +118,7 @@ class Store {
   int get cursor => int.parse(meta('cursor') ?? '0');
 
   void _ownerOnly() {
-    if (!isOwner) throw StoreError('Ye kaam sirf maalik kar sakta hai');
+    if (!isOwner) throw StoreError(tr('Ye kaam sirf maalik kar sakta hai'));
   }
 
   String _now() => clock().toUtc().toIso8601String();
@@ -173,7 +175,7 @@ class Store {
 
   Json medicine(String id) {
     final r = db.select('select * from medicines where id = ?', [id]);
-    if (r.isEmpty) throw StoreError('Dawa nahi mili');
+    if (r.isEmpty) throw StoreError(tr('Dawa nahi mili'));
     return Json.of(r.first);
   }
 
@@ -187,9 +189,9 @@ class Store {
     int minQty = 0,
   }) {
     _ownerOnly();
-    if (name.trim().isEmpty) throw StoreError('Dawa ka naam likhein');
-    if (packSize < 1) throw StoreError('Dabbe mein kam se kam 1 hona chahiye');
-    if (packPrice < 1) throw StoreError('Dabbe ki qeemat likhein');
+    if (name.trim().isEmpty) throw StoreError(tr('Dawa ka naam likhein'));
+    if (packSize < 1) throw StoreError(tr('Dabbe mein kam se kam 1 hona chahiye'));
+    if (packPrice < 1) throw StoreError(tr('Dabbe ki qeemat likhein'));
     final medId = id ?? _uuid.v4();
     _tx(() => _append('medicine', _signed({
           'id': medId, 'name': name.trim(), 'company': company.trim(), 'unit': unit,
@@ -228,17 +230,17 @@ class Store {
   String receive(String kind, List<ReceiveLine> lines,
       {String distributor = '', String billNo = '', int? billTotal, bool confirmed = false}) {
     _ownerOnly();
-    if (lines.isEmpty) throw StoreError('Koi dawa nahi likhi');
+    if (lines.isEmpty) throw StoreError(tr('Koi dawa nahi likhi'));
     final sum = lines.fold(0, (a, l) => a + l.cost);
     if (kind == 'purchase' && billTotal != sum) {
-      throw StoreError('Lines ka jor ${rupees(sum)} hai, bill par ${rupees(billTotal ?? 0)} likha hai');
+      throw StoreError(tr('Lines ka jor {0} hai, bill par {1} likha hai', [rupees(sum), rupees(billTotal ?? 0)]));
     }
     for (final l in lines) {
       final m = medicine(l.medicineId);
-      if (l.qty < 1) throw StoreError('${m['name']}: tadaad likhein');
-      if (l.cost < 0) throw StoreError('${m['name']}: qeemat ghalat hai');
+      if (l.qty < 1) throw StoreError(tr('{0}: tadaad likhein', [m['name']]));
+      if (l.cost < 0) throw StoreError(tr('{0}: qeemat ghalat hai', [m['name']]));
       if (!RegExp(r'^20\d\d-(0[1-9]|1[0-2])$').hasMatch(l.expiry)) {
-        throw StoreError('${m['name']}: expiry ghalat hai');
+        throw StoreError(tr('{0}: expiry ghalat hai', [m['name']]));
       }
       if (kind == 'purchase' && !confirmed) _checkUnusual(m, l.qty);
     }
@@ -272,7 +274,7 @@ class Store {
       where medicine_id = ? and kind in ('opening', 'purchase')''', [m['id']]).first['q'] as int?;
     if (most != null && qty > most * 3) {
       throw StoreError(
-          '${m['name']}: $qty ${m['unit']} likha hai, pehle zyada se zyada $most aaya tha. Kya ye sahi hai?',
+          tr('{0}: {1} {2} likha hai, pehle zyada se zyada {3} aaya tha. Kya ye sahi hai?', [m['name'], qty, unitName(m['unit'], qty), most]),
           canConfirm: true);
     }
   }
@@ -280,8 +282,8 @@ class Store {
   /// Sets a batch to what was counted by hand. Stores the difference.
   void count(String batchId, int counted, String reason, {bool confirmed = false}) {
     _ownerOnly();
-    if (counted < 0) throw StoreError('Ginti ghalat hai');
-    if (reason.trim().isEmpty) throw StoreError('Wajah likhein');
+    if (counted < 0) throw StoreError(tr('Ginti ghalat hai'));
+    if (reason.trim().isEmpty) throw StoreError(tr('Wajah likhein'));
     final med = db.select('select medicine_id from batches where id = ?', [batchId]).first['medicine_id'] as String;
     if (!confirmed) _checkUnusual(medicine(med), counted);
     _tx(() {
@@ -309,14 +311,14 @@ class Store {
   /// Returns the entry id, and only after the bill is on disk.
   /// [items] is medicine id to units.
   String sell(Map<String, int> items, {bool udhaar = false, String customer = ''}) {
-    if (items.isEmpty) throw StoreError('Bill khali hai');
-    if (udhaar && customer.trim().isEmpty) throw StoreError('Udhaar ke liye customer ka naam likhein');
+    if (items.isEmpty) throw StoreError(tr('Bill khali hai'));
+    if (udhaar && customer.trim().isEmpty) throw StoreError(tr('Udhaar ke liye customer ka naam likhein'));
     return _tx(() {
       final moves = <Json>[];
       var total = 0;
       items.forEach((medId, qty) {
         final m = medicine(medId);
-        if (qty < 1) throw StoreError('${m['name']}: tadaad likhein');
+        if (qty < 1) throw StoreError(tr('{0}: tadaad likhein', [m['name']]));
         final amount = lineAmount(m, qty);
         total += amount;
         var done = 0;
@@ -331,7 +333,7 @@ class Store {
           });
           done += take;
         }
-        if (done < qty) throw StoreError('${m['name']}: stock mein sirf $done ${m['unit']} hai');
+        if (done < qty) throw StoreError(tr('{0}: stock mein sirf {1} {2} hai', [m['name'], done, unitName(m['unit'], done)]));
       });
       final id = _append('sale', _signed({
         'number': _nextNumber(''),
@@ -362,7 +364,7 @@ class Store {
       ];
 
   String takeBack(String saleId, List<ReturnLine> lines) {
-    if (lines.isEmpty) throw StoreError('Wapsi ki dawa chunein');
+    if (lines.isEmpty) throw StoreError(tr('Wapsi ki dawa chunein'));
     return _tx(() {
       final sale = entry(saleId);
       final returned = <String, int>{
@@ -374,7 +376,7 @@ class Store {
       final moves = <Json>[];
       var total = 0;
       for (final l in lines) {
-        if (l.qty < 1) throw StoreError('Wapsi ki tadaad likhein');
+        if (l.qty < 1) throw StoreError(tr('Wapsi ki tadaad likhein'));
         var left = l.qty;
         for (final m in sale['body']['moves'] as List) {
           if (left == 0) break;
@@ -393,7 +395,7 @@ class Store {
           total += amount;
           left -= take;
         }
-        if (left > 0) throw StoreError('${medicine(l.medicineId)['name']}: bill se zyada wapsi nahi ho sakti');
+        if (left > 0) throw StoreError(tr('{0}: bill se zyada wapsi nahi ho sakti', [medicine(l.medicineId)['name']]));
       }
       return _append('return', _signed({
         'number': _nextNumber('W'),
@@ -408,7 +410,7 @@ class Store {
 
   Json entry(String id) {
     final r = db.select('select * from entries where id = ?', [id]);
-    if (r.isEmpty) throw StoreError('Bill nahi mila');
+    if (r.isEmpty) throw StoreError(tr('Bill nahi mila'));
     return {...r.first, 'body': jsonDecode(r.first['body'] as String)};
   }
 
@@ -467,15 +469,15 @@ class Store {
         for (final r in db.select('''
           select m.name, sum(v.qty) q from moves v join medicines m on m.id = v.medicine_id
           group by v.batch_id, v.bucket having q < 0'''))
-          '${r['name']}: stock ${r['q']} ho gaya. Shayad do device par ek saath biki, ginti kar lein.',
+          tr('{0}: stock {1} ho gaya. Shayad do device par ek saath biki, ginti kar lein.', [r['name'], r['q']]),
         for (final r in db.select('''
           select json_extract(s.body, '\$.number') n from entries s
           join entries e on e.kind = 'return' and json_extract(e.body, '\$.ref') = s.id
           join moves v on v.entry_id = e.id where s.kind = 'sale' group by s.id, v.batch_id
           having sum(v.qty) > (select -sum(x.qty) from moves x where x.entry_id = s.id and x.batch_id = v.batch_id)'''))
-          'Bill ${r['n']}: bill se zyada wapsi hui. Shayad do device par ek hi wapsi hui.',
+          tr('Bill {0}: bill se zyada wapsi hui. Shayad do device par ek hi wapsi hui.', [r['n']]),
         for (final r in db.select("select json_extract(body, '\$.number') n, kind, error from entries where error is not null"))
-          'Server ne ${r['n'] ?? r['kind']} nahi liya (${r['error']}).',
+          tr('Server ne {0} nahi liya ({1}).', [r['n'] ?? r['kind'], r['error']]),
         for (final r in db.select("select json_extract(body, '\$.message') m from entries where kind = 'alert' order by n desc limit 20"))
           r['m'] as String,
       ];
@@ -573,11 +575,11 @@ class Store {
 
   void setUser(Json me) => _tx(() {
         if ((meta('shop_id') ?? me['shop_id']) != me['shop_id']) {
-          throw StoreError('Is device mein doosri dukaan ka hisaab hai. Pehle logout karein.');
+          throw StoreError(tr('Is device mein doosri dukaan ka hisaab hai. Pehle logout karein.'));
         }
         // The server takes someone else's entries only from the owner.
         if (meta('user_id') != null && meta('user_id') != me['user_id'] && me['role'] != 'owner' && unsynced > 0) {
-          throw StoreError('${meta('user_name')} ke $unsynced entries Sync hona baqi hain. Pehle wo ya maalik login kare.');
+          throw StoreError(tr('{0} ke {1} entries Sync hona baqi hain. Pehle wo ya maalik login kare.', [meta('user_name'), unsynced]));
         }
         if (meta('user_id') != me['user_id'] || meta('role') != me['role']) setMeta('cursor', '0');
         for (final k in ['user_id', 'role', 'shop', 'shop_id']) {
@@ -591,10 +593,10 @@ class Store {
 
   /// Logout: removes the shop's data from this device, but never an unsent bill.
   void wipe() {
-    if (unsynced > 0) throw StoreError('$unsynced entries Sync hona baqi hain. Net aane par logout karein.');
+    if (unsynced > 0) throw StoreError(tr('{0} entries Sync hona baqi hain. Net aane par logout karein.', [unsynced]));
     _tx(() => db.execute('''
       delete from moves; delete from batches; delete from costs; delete from medicines; delete from entries;
-      delete from meta where key not in ('device_id', 'device_code', 'next_', 'next_W');'''));
+      delete from meta where key not in ('device_id', 'device_code', 'next_', 'next_W', 'lang');'''));
     db.execute('vacuum');
     db.execute('pragma wal_checkpoint(truncate)');
   }
@@ -605,7 +607,9 @@ String rupees(int paisa) {
   final a = paisa.abs();
   final whole = '${a ~/ 100}'.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => ',');
   final rest = a % 100 == 0 ? '' : '.${(a % 100).toString().padLeft(2, '0')}';
-  return '${paisa < 0 ? '-' : ''}Rs $whole$rest';
+  final s = '${paisa < 0 ? '-' : ''}Rs $whole$rest';
+  // Marks that keep the amount left to right inside an Urdu line.
+  return lang == 'ur' ? '\u2066$s\u2069' : s;
 }
 
 /// Reads a typed amount into paisa without ever going through a double.

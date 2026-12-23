@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../lang.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -34,7 +35,7 @@ class _StockScreenState extends State<StockScreen> {
                 if (await editMedicine(context, app) != null && mounted) setState(() {});
               },
               icon: const Icon(Icons.add),
-              label: const Text('Nayi dawa'))
+              label: Text(tr('Nayi dawa')))
           : null,
       body: Column(children: [
         SingleChildScrollView(
@@ -43,7 +44,7 @@ class _StockScreenState extends State<StockScreen> {
           child: Row(spacing: 8, children: [
             for (final f in tests.entries)
               ChoiceChip(
-                label: Text('${f.key} ${all.where(f.value).length}'),
+                label: Text('${tr(f.key)} ${all.where(f.value).length}'),
                 selected: filter == f.key,
                 onSelected: (_) => setState(() => filter = f.key),
               ),
@@ -62,14 +63,14 @@ class _StockScreenState extends State<StockScreen> {
                 subtitle: Text([
                   if (m['company'] != '') m['company'],
                   rupees(m['pack_price'] as int),
-                  if (expired != 0) 'expire: $expired',
-                  if (damaged != 0) 'kharab: $damaged',
-                ].join(', ')),
+                  if (expired != 0) tr('expire: {0}', [expired]),
+                  if (damaged != 0) tr('kharab: {0}', [damaged]),
+                ].join(tr(', '))),
                 trailing: Trail([
                       Text(quantity(m, ok)),
                       if (tone != Tone.good) ...[
                         const SizedBox(height: 3),
-                        Tag(ok <= 0 ? 'Khatam' : 'Kam', tone),
+                        Tag(ok <= 0 ? tr('Khatam') : tr('Kam'), tone),
                       ],
                     ]),
                 onTap: owner
@@ -103,7 +104,7 @@ class _MedicineFormState extends State<_MedicineForm> {
   late final company = TextEditingController(text: widget.m?['company'] as String?);
   late final pack = TextEditingController(text: '${widget.m?['pack_size'] ?? ''}');
   late final price = TextEditingController(
-      text: widget.m == null ? '' : rupees(widget.m!['pack_price'] as int).replaceAll(RegExp('[Rs ,]'), ''));
+      text: widget.m == null ? '' : rupees(widget.m!['pack_price'] as int).replaceAll(RegExp(r'[^\d.]'), ''));
   late final min = TextEditingController(text: '${widget.m?['min_qty'] ?? ''}');
   late String unit = widget.m?['unit'] as String? ?? 'goli';
 
@@ -134,29 +135,29 @@ class _MedicineFormState extends State<_MedicineForm> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.m == null ? 'Nayi dawa' : 'Dawa badlein'),
+        title: Text(widget.m == null ? tr('Nayi dawa') : tr('Dawa badlein')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
             const SizedBox(height: 2),
-            TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Naam')),
-            TextField(controller: company, decoration: const InputDecoration(labelText: 'Company')),
+            TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: tr('Naam'))),
+            TextField(controller: company, decoration: InputDecoration(labelText: tr('Company'))),
             DropdownButtonFormField(
               initialValue: unit,
-              decoration: const InputDecoration(labelText: 'Sab se chhoti unit'),
+              decoration: InputDecoration(labelText: tr('Sab se chhoti unit')),
               items: [
                 for (final u in ['goli', 'capsule', 'bottle', 'sachet', 'injection', 'tube', 'piece'])
-                  DropdownMenuItem(value: u, child: Text(u))
+                  DropdownMenuItem(value: u, child: Text(tr(u)))
               ],
               onChanged: (v) => setState(() => unit = v!),
             ),
-            NumberField(pack, 'Ek dabbe mein kitni $unit'),
-            NumberField(price, 'Poore dabbe ki bechne ki qeemat (Rs)', decimal: true),
-            NumberField(min, 'Alert jab is se kam ho ($unit)'),
+            NumberField(pack, tr('Ek dabbe mein kitni {0}', [unitName(unit, 2)])),
+            NumberField(price, tr('Poore dabbe ki bechne ki qeemat (Rs)'), decimal: true),
+            NumberField(min, tr('Alert jab is se kam ho ({0})', [unitName(unit, 2)])),
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Rehne dein')),
-          FilledButton(onPressed: save, child: const Text('Save')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Rehne dein'))),
+          FilledButton(onPressed: save, child: Text(tr('Save'))),
         ],
       );
 }
@@ -187,7 +188,7 @@ class _MedicineDetailState extends State<MedicineDetail> {
     return Scaffold(
       appBar: AppBar(title: Text(m['name'] as String), actions: [
         IconButton(
-            tooltip: 'Dawa badlein',
+            tooltip: tr('Dawa badlein'),
             icon: const Icon(Icons.edit),
             onPressed: () async {
               await editMedicine(context, widget.app, m);
@@ -195,14 +196,14 @@ class _MedicineDetailState extends State<MedicineDetail> {
             }),
       ]),
       body: PageList(children: [
-        Panel(title: 'Batch, jo pehle bikega wo upar', children: [
-        if (batches.isEmpty) const ListTile(title: Text('Abhi koi maal nahi aaya')),
+        Panel(title: tr('Batch, jo pehle bikega wo upar'), children: [
+        if (batches.isEmpty) ListTile(title: Text(tr('Abhi koi maal nahi aaya'))),
         for (final b in batches)
           ListTile(
-            title: Text('Expiry ${b['expiry']}${b['batch_no'] == '' ? '' : '  Batch ${b['batch_no']}'}'),
+            title: Text(tr('Expiry {0}{1}', [b['expiry'], b['batch_no'] == '' ? '' : tr('  Batch {0}', [b['batch_no']])])),
             subtitle: Text('${quantity(m, b['ok'] as int)}'
-                '${b['damaged'] == 0 ? '' : '  kharab: ${b['damaged']}'}  ${b['distributor']}'),
-            trailing: OutlinedButton(onPressed: () => count(m, b), child: const Text('Ginti')),
+                '${b['damaged'] == 0 ? '' : tr('  kharab: {0}', [b['damaged']])}  ${b['distributor']}'),
+            trailing: OutlinedButton(onPressed: () => count(m, b), child: Text(tr('Ginti'))),
           ),
         ]),
       ]),
@@ -229,21 +230,20 @@ class _CountDialogState extends State<_CountDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Asal ginti'),
+        title: Text(tr('Asal ginti')),
         content: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
-          Text('App mein ${widget.b['ok']} ${widget.m['unit']} hai. '
-              'Pehle sab device Sync kar lein, warna baqi bill baad mein phir se katenge.'),
-          NumberField(qty, 'Haath se gini hui ${widget.m['unit']}', autofocus: true),
-          TextField(controller: reason, decoration: const InputDecoration(labelText: 'Wajah')),
+          Text(tr('App mein {0} {1} hai. Pehle sab device Sync kar lein, warna baqi bill baad mein phir se katenge.', [widget.b['ok'], unitName(widget.m['unit'], widget.b['ok'] as int)])),
+          NumberField(qty, tr('Haath se gini hui {0}', [unitName(widget.m['unit'], 2)]), autofocus: true),
+          TextField(controller: reason, decoration: InputDecoration(labelText: tr('Wajah'))),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Rehne dein')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Rehne dein'))),
           FilledButton(
               onPressed: () {
                 final n = int.tryParse(qty.text);
                 if (n != null) Navigator.pop(context, (n, reason.text));
               },
-              child: const Text('Save')),
+              child: Text(tr('Save'))),
         ],
       );
 }

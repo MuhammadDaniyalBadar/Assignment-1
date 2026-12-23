@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import 'lang.dart';
 import 'store.dart';
 import 'sync.dart';
 
@@ -22,6 +23,7 @@ class SupabaseServer implements Server {
 class AppState extends ChangeNotifier {
   /// [server] is null in the demo, where nothing leaves the device.
   AppState(this.store, this.server) {
+    lang = store.meta('lang') ?? lang;
     _timer = Timer.periodic(const Duration(seconds: 20), (_) => sync());
     sync();
   }
@@ -35,6 +37,12 @@ class AppState extends ChangeNotifier {
   /// The demo asks on every start whom to be.
   bool get signedIn => store.meta('user_id') != null && (server != null || unlocked);
   bool get blocked => store.meta('blocked') != null;
+
+  void setLang(String to) {
+    store.setMeta('lang', to);
+    lang = to;
+    notifyListeners();
+  }
 
   @override
   void dispose() {
@@ -87,7 +95,7 @@ class AppState extends ChangeNotifier {
     try {
       if (newAccount) {
         final r = await auth.signUp(email: email, password: password);
-        if (r.session == null) throw StoreError('Email par link aaya hai. Us par click karke login karein.');
+        if (r.session == null) throw StoreError(tr('Email par link aaya hai. Us par click karke login karein.'));
       } else {
         await auth.signInWithPassword(email: email, password: password);
       }
@@ -99,17 +107,17 @@ class AppState extends ChangeNotifier {
       store.setMeta('device_code',
           await server!.call('register_device', {'p_id': id, 'p_mobile': Platform.isAndroid || Platform.isIOS}) as String);
     } on AuthException catch (e) {
-      throw StoreError(e is AuthRetryableFetchException ? _noNet : 'Login nahi hua: ${e.message}');
+      throw StoreError(e is AuthRetryableFetchException ? tr(_noNet) : tr('Login nahi hua: {0}', [e.message]));
     } on PostgrestException catch (e) {
-      throw StoreError(const {
+      throw StoreError(tr(const {
             'not_member': 'Ye login kisi dukaan mein shamil nahi',
             'disabled': 'Ye login band hai. Maalik se baat karein.',
             'bad_code': 'Code ghalat ya purana hai',
-          }[e.message] ?? 'Server: ${e.message}');
+          }[e.message] ?? tr('Server: {0}', [e.message])));
     } on SocketException {
-      throw StoreError(_noNet);
+      throw StoreError(tr(_noNet));
     } on TimeoutException {
-      throw StoreError(_noNet);
+      throw StoreError(tr(_noNet));
     }
     store.setMeta('blocked', null);
     store.setMeta('pin', null);
@@ -166,7 +174,7 @@ class AppState extends ChangeNotifier {
   String? unlock(String pin) {
     final fails = (store.meta('pin_fails') ?? '0:0').split(':').map(int.parse).toList();
     final wait = fails[1] - DateTime.now().millisecondsSinceEpoch;
-    if (wait > 0) return '${wait ~/ 1000 + 1} second baad koshish karein';
+    if (wait > 0) return tr('{0} second baad koshish karein', [wait ~/ 1000 + 1]);
     final [salt, hash] = store.meta('pin')!.split(':');
     if (_hash(pin, salt) == hash) {
       store.setMeta('pin_fails', null);
@@ -177,7 +185,7 @@ class AppState extends ChangeNotifier {
     final n = fails[0] + 1;
     final until = n % 5 == 0 ? DateTime.now().add(const Duration(minutes: 1)).millisecondsSinceEpoch : 0;
     store.setMeta('pin_fails', '$n:$until');
-    return 'PIN ghalat hai';
+    return tr('PIN ghalat hai');
   }
 
   void lock() {

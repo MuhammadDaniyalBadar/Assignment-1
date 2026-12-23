@@ -147,7 +147,7 @@ void addSampleData(Store target) {
 /// Demo only: throws everything away and starts the sample shop again.
 void resetDemo(Store s) {
   s.db.execute('''delete from moves; delete from batches; delete from costs; delete from medicines;
-    delete from entries; delete from meta;''');
+    delete from entries; delete from meta where key <> 'lang';''');
   addSampleData(s);
 }
 

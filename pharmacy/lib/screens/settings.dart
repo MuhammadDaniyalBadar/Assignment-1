@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../demo.dart';
+import '../lang.dart';
 import '../store.dart';
 import '../ui.dart';
 
@@ -27,7 +28,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       return await f();
     } catch (_) {
-      if (mounted) toast(context, 'Is ke liye net chahiye');
+      if (mounted) toast(context, tr('Is ke liye net chahiye'));
       return null;
     }
   }
@@ -44,19 +45,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final code = await online(() => app.server!.call('create_join_code', {'p_name': name.trim()}));
     if (code == null || !mounted) return;
     await ask(context,
-        '${name.trim()} ka code:\n\n$code\n\nApp mein "Code hai" chun kar ye likhe. Code ek dafa aur 24 ghante tak chalega.',
-        yes: 'Theek hai', no: null);
+        tr('{0} ka code:\n\n{1}\n\nApp mein "Code hai" chun kar ye likhe. Code ek dafa aur 24 ghante tak chalega.', [name.trim(), code]),
+        yes: tr('Theek hai'), canRefuse: false);
   }
 
   Future<void> logout() async {
-    if (!await ask(context, 'Logout se dukaan ka hisaab is device se mit jayega. Server par mehfooz rahega. Logout karein?')) {
+    if (!await ask(context, tr('Logout se dukaan ka hisaab is device se mit jayega. Server par mehfooz rahega. Logout karein?'))) {
       return;
     }
     try {
       await app.signOut();
       if (mounted) Navigator.pop(context);
     } on StoreError catch (e) {
-      if (mounted) await ask(context, e.message, yes: 'Theek hai', no: null);
+      if (mounted) await ask(context, e.message, yes: tr('Theek hai'), canRefuse: false);
     }
   }
 
@@ -67,33 +68,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
           final s = app.store;
           final synced = s.meta('synced_at');
           return Scaffold(
-            appBar: AppBar(title: const Text('Settings')),
+            appBar: AppBar(title: Text(tr('Settings'))),
             body: PageList(children: [Panel(children: [
               ListTile(
                 leading: const Icon(Icons.person),
-                title: Text('${s.meta('user_name')} (${s.isOwner ? 'maalik' : 'larka'})'),
-                subtitle: Text('${s.meta('shop')}  Device ${s.meta('device_code') ?? 'D1'}'),
+                title: Text(tr(s.meta('user_name') ?? '')),
+                subtitle: Text(tr('{0}  Device {1}', [tr(s.meta('shop') ?? ''), s.meta('device_code') ?? 'D1'])),
+                trailing: Tag(s.isOwner ? tr('maalik') : tr('larka'), Tone.good),
               ),
+              ListTile(leading: const Icon(Icons.translate), title: Text(tr('Zubaan'))),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: LanguagePicker(app)),
               if (app.server != null)
                 ListTile(
                   leading: const Icon(Icons.sync),
-                  title: Text(app.syncError ?? '${s.unsynced} entries Sync hona baqi'),
-                  subtitle: Text('Aakhri Sync: ${synced == null ? 'abhi nahi hua' : dateTime(synced)}'),
+                  title: Text(app.syncError ?? tr('{0} entries Sync hona baqi', [s.unsynced])),
+                  subtitle: Text(tr('Aakhri Sync: {0}', [synced == null ? tr('abhi nahi hua') : dateTime(synced)])),
                   trailing: TextButton(
                       onPressed: () {
                         s.retryRejected();
                         app.sync();
                       },
-                      child: const Text('Sync karein')),
+                      child: Text(tr('Sync karein'))),
                 ),
               if (members != null) ...[
                   ListTile(
-                    title: const Text('Dukaan ke log'),
-                    trailing: FilledButton(onPressed: addStaff, child: const Text('Larka shamil karein'))),
+                    title: Text(tr('Dukaan ke log')),
+                    trailing: FilledButton(onPressed: addStaff, child: Text(tr('Larka shamil karein')))),
                 for (final m in members!)
                   SwitchListTile(
                     title: Text(m['name'] as String),
-                    subtitle: Text(m['role'] == 'owner' ? 'maalik' : m['active'] == true ? 'larka' : 'login band'),
+                    subtitle: Text(m['role'] == 'owner' ? tr('maalik') : m['active'] == true ? tr('larka') : tr('login band')),
                     value: m['active'] as bool,
                     onChanged: m['role'] == 'owner'
                         ? null
@@ -107,7 +111,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (app.hasPin)
                 ListTile(
                     leading: const Icon(Icons.lock),
-                    title: const Text('Screen lock karein'),
+                    title: Text(tr('Screen lock karein')),
                     onTap: () {
                       Navigator.pop(context);
                       app.lock();
@@ -115,24 +119,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (app.server == null) ...[
                 ListTile(
                     leading: const Icon(Icons.switch_account),
-                    title: const Text('Maalik ya larka badlein'),
+                    title: Text(tr('Maalik ya larka badlein')),
                     onTap: () {
                       Navigator.pop(context);
                       app.signOut();
                     }),
                 ListTile(
                     leading: const Icon(Icons.restart_alt),
-                    title: const Text('Namoona dukaan dobara shuru karein'),
-                    subtitle: const Text('Aap ki daali hui entries mit jayengi'),
+                    title: Text(tr('Namoona dukaan dobara shuru karein')),
+                    subtitle: Text(tr('Aap ki daali hui entries mit jayengi')),
                     onTap: () async {
-                      if (!await ask(context, 'Namoona dukaan shuru se bana dein? Aap ki daali hui entries mit jayengi.')) return;
+                      if (!await ask(context, tr('Namoona dukaan shuru se bana dein? Aap ki daali hui entries mit jayengi.'))) return;
                       final role = s.meta('role')!;
                       resetDemo(s);
                       app.demoUser(role);
                       if (context.mounted) Navigator.pop(context);
                     }),
               ] else
-                ListTile(leading: const Icon(Icons.logout), title: const Text('Logout'), onTap: logout),
+                ListTile(leading: const Icon(Icons.logout), title: Text(tr('Logout')), onTap: logout),
             ])]),
           );
         },
@@ -155,8 +159,8 @@ class _NameDialogState extends State<_NameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Larke ka naam'),
-        content: TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Naam')),
-        actions: [FilledButton(onPressed: () => Navigator.pop(context, name.text), child: const Text('Code banayein'))],
+        title: Text(tr('Larke ka naam')),
+        content: TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: tr('Naam'))),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context, name.text), child: Text(tr('Code banayein')))],
       );
 }

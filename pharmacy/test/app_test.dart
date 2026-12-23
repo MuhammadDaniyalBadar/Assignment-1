@@ -5,18 +5,53 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pharmacy/app_state.dart';
 import 'package:pharmacy/demo.dart';
+import 'package:pharmacy/lang.dart';
 import 'package:pharmacy/main.dart';
 import 'package:pharmacy/store.dart';
+import 'package:pharmacy/ui.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 void main() {
   // The real font: the test one is about twice as wide.
   setUpAll(() async {
-    final onest = FontLoader('Onest');
-    for (final w in ['400Regular', '500Medium', '600SemiBold', '700Bold']) {
-      onest.addFont(File('assets/fonts/Onest_$w.ttf').readAsBytes().then(ByteData.sublistView));
+    for (final family in ['Onest', 'Vazirmatn']) {
+      final font = FontLoader(family);
+      for (final w in ['400Regular', '500Medium', '600SemiBold', '700Bold']) {
+        font.addFont(File('assets/fonts/${family}_$w.ttf').readAsBytes().then(ByteData.sublistView));
+      }
+      await font.load();
     }
-    await onest.load();
+  });
+  setUp(() => lang = 'roman');
+
+  test('every line is in three languages with the same blanks', () {
+    Set<String> blanks(String s) => {for (final m in RegExp(r'\{\d+\}').allMatches(s)) m[0]!};
+    words.forEach((roman, w) {
+      expect(blanks(w.$1), blanks(roman), reason: roman);
+      expect(blanks(w.$2), blanks(roman), reason: roman);
+    });
+    lang = 'en';
+    expect(quantity({'pack_size': 10, 'unit': 'goli'}, 21), '2 boxes + 1 tablet');
+    lang = 'ur';
+    expect(quantity({'pack_size': 10, 'unit': 'goli'}, 21), '2 ڈبے + 1 گولی');
+  });
+
+  testWidgets('the language is chosen on the first screen and kept', (t) async {
+    final store = Store(sqlite3.openInMemory());
+    addSampleData(store);
+    final app = AppState(store, null);
+    await t.pumpWidget(PharmacyApp(app));
+    await t.tap(find.text('اردو'));
+    await t.pumpAndSettle();
+    expect(find.text('مالک بن کر دیکھیں'), findsOneWidget);
+    expect(Directionality.of(t.element(find.text('مالک بن کر دیکھیں'))), TextDirection.rtl);
+    resetDemo(store);
+    lang = 'roman';
+    final again = AppState(store, null);
+    expect(lang, 'ur');
+    app.dispose();
+    again.dispose();
+    await t.pumpWidget(const SizedBox());
   });
 
   for (final size in const [Size(360, 640), Size(1280, 720)]) {
@@ -81,8 +116,12 @@ void main() {
   }
 
   // An overflow or an exception on any page fails the test.
-  for (final (size, scale) in const [(Size(360, 640), 1.0), (Size(360, 640), 1.4), (Size(820, 700), 1.0), (Size(1366, 768), 1.0)]) {
-    testWidgets('every owner page at ${size.width}, text x$scale', (t) async {
+  for (final (size, scale, language) in const [
+    (Size(360, 640), 1.0, 'roman'), (Size(360, 640), 1.4, 'roman'), (Size(820, 700), 1.0, 'roman'), (Size(1366, 768), 1.0, 'roman'),
+    (Size(360, 640), 1.0, 'en'), (Size(360, 640), 1.4, 'en'), (Size(820, 700), 1.0, 'en'), (Size(1366, 768), 1.0, 'en'),
+    (Size(360, 640), 1.0, 'ur'), (Size(360, 640), 1.4, 'ur'), (Size(820, 700), 1.0, 'ur'), (Size(1366, 768), 1.0, 'ur'),
+  ]) {
+    testWidgets('every owner page at ${size.width}, text x$scale, $language', (t) async {
       t.view.physicalSize = size;
       t.view.devicePixelRatio = 1;
       t.platformDispatcher.textScaleFactorTestValue = scale;
@@ -90,9 +129,17 @@ void main() {
       addTearDown(t.platformDispatcher.clearAllTestValues);
       final store = Store(sqlite3.openInMemory());
       addSampleData(store);
-      final app = AppState(store, null)..demoUser('owner');
+      final app = AppState(store, null)..demoUser('owner')..setLang(language);
       await t.pumpWidget(PharmacyApp(app));
       await t.pumpAndSettle();
+      // Nothing on the screen may still be waiting for its translation.
+      void look() {
+        for (final w in t.widgetList<Text>(find.byType(Text))) {
+          final s = w.data ?? '';
+          expect(s == brand || words[s] == null || tr(s) == s, isTrue, reason: 'not translated: $s');
+        }
+      }
+
       Future<void> tap(Finder f) async {
         for (var i = 0; i < 12 && f.evaluate().isEmpty; i++) {
           await t.drag(find.byType(ListView).last, const Offset(0, -200));
@@ -102,6 +149,7 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(f);
         await t.pumpAndSettle();
+        look();
       }
 
       Future<void> scroll() async {
@@ -112,29 +160,29 @@ void main() {
 
       final wide = size.width >= 800;
       Finder nav(String label) => find.descendant(
-          of: wide ? find.byType(ListTile) : find.byType(NavigationBar), matching: find.text(label));
+          of: wide ? find.byType(ListTile) : find.byType(NavigationBar), matching: find.text(tr(label)));
       for (final tab in ['Stock', 'Naya bill', 'Udhaar', 'Aaj']) {
         await tap(nav(tab).first);
         await scroll();
       }
       for (final page in ['Bills', 'Bill ki tasveer', 'Maal aaya', 'Order', 'Expiry', 'Checks', 'Kharcha', 'Raat ki summary', 'Net band test']) {
         if (!wide) await tap(nav('Aur'));
-        await tap(find.widgetWithText(ListTile, page).first);
+        await tap(find.widgetWithText(ListTile, tr(page)).first);
         if (page == 'Bill ki tasveer') {
           await tap(find.text('City Pharma'));
           await t.pump(const Duration(seconds: 2));
           await t.pumpAndSettle();
           final before = store.records('purchase').length;
           await tap(find.byType(CheckboxListTile));
-          await tap(find.text('Theek hai, stock mein daalein'));
+          await tap(find.text(tr('Theek hai, stock mein daalein')));
           expect(store.records('purchase').length, before + 1);
           await t.pump(const Duration(seconds: 5));
         }
-        if (page == 'Kharcha') await tap(find.text('Larke'));
+        if (page == 'Kharcha') await tap(find.text(tr('Larke')));
         if (page == 'Net band test') {
           await tap(find.byType(Switch).first);
-          await tap(find.text('5 bechein').first);
-          await tap(find.text('3 bechein').last);
+          await tap(find.text(tr('{0} bechein', [5])).first);
+          await tap(find.text(tr('{0} bechein', [3])).last);
           expect(find.text('95'), findsOneWidget);
           await tap(find.byType(Switch).first);
           expect(find.text('92'), findsNWidgets(3));
@@ -143,9 +191,9 @@ void main() {
         if (!wide) await tap(find.byType(BackButton));
       }
       await tap(nav('Udhaar').first);
-      await tap(find.textContaining('Mahine ke message'));
+      await tap(find.widgetWithIcon(FilledButton, Icons.send));
       await tap(find.byIcon(Icons.schedule_send).first);
-      expect(find.text('WhatsApp par bhejein'), findsOneWidget);
+      expect(find.text(tr('WhatsApp par bhejein')), findsOneWidget);
       await t.pumpWidget(const SizedBox());
       app.dispose();
     });

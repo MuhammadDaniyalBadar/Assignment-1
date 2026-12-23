@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
+import '../lang.dart';
 import '../store.dart';
 import '../ui.dart';
 import 'stock.dart';
@@ -53,14 +54,14 @@ class _MaalScreenState extends State<MaalScreen> {
     final m = await push<Json>(
         context,
         Scaffold(
-          appBar: AppBar(title: const Text('Dawa chunein'), actions: [
+          appBar: AppBar(title: Text(tr('Dawa chunein')), actions: [
             Builder(
                 builder: (c) => TextButton(
                     onPressed: () async {
                       final id = await editMedicine(c, widget.app);
                       if (id != null && c.mounted) Navigator.pop(c, store.medicine(id));
                     },
-                    child: const Text('Nayi dawa'))),
+                    child: Text(tr('Nayi dawa')))),
           ]),
           body: Builder(
               builder: (c) => MedicineList(
@@ -104,7 +105,7 @@ class _MaalScreenState extends State<MaalScreen> {
     });
     store.setMeta('draft_maal', null);
     widget.app.changed();
-    if (mounted) toast(context, 'Maal stock mein aa gaya');
+    if (mounted) toast(context, tr('Maal stock mein aa gaya'));
   }
 
   @override
@@ -113,9 +114,9 @@ class _MaalScreenState extends State<MaalScreen> {
     final purchase = kind == 'purchase';
     return PageList(children: [
       SegmentedButton(
-        segments: const [
-          ButtonSegment(value: 'purchase', label: Text('Distributor bill')),
-          ButtonSegment(value: 'opening', label: Text('Shuru ki ginti')),
+        segments: [
+          ButtonSegment(value: 'purchase', label: Text(tr('Distributor bill'))),
+          ButtonSegment(value: 'opening', label: Text(tr('Shuru ki ginti'))),
         ],
         selected: {kind},
         onSelectionChanged: (s) => change(() => kind = s.first),
@@ -125,13 +126,13 @@ class _MaalScreenState extends State<MaalScreen> {
         Expanded(
             child: TextField(
                 controller: distributor,
-                decoration: const InputDecoration(labelText: 'Distributor'),
+                decoration: InputDecoration(labelText: tr('Distributor')),
                 onChanged: (_) => change(() {}))),
         if (purchase)
           Expanded(
               child: TextField(
                   controller: billNo,
-                  decoration: const InputDecoration(labelText: 'Bill number'),
+                  decoration: InputDecoration(labelText: tr('Bill number')),
                   onChanged: (_) => change(() {}))),
       ]),
       const SizedBox(height: 8),
@@ -141,28 +142,28 @@ class _MaalScreenState extends State<MaalScreen> {
           return ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(m['name'] as String),
-            subtitle: Text('${quantity(m, l['qty'] as int)}  expiry ${l['expiry']}  ${l['batch_no']}'),
+            subtitle: Text(tr('{0}  expiry {1}  {2}', [quantity(m, l['qty'] as int), l['expiry'], l['batch_no']])),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(rupees(l['cost'] as int)),
               IconButton(
-                  tooltip: 'Hatayein',
+                  tooltip: tr('Hatayein'),
                   icon: const Icon(Icons.close),
                   onPressed: () => change(() => lines.removeAt(i))),
             ]),
           );
         }),
       Align(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         child: OutlinedButton.icon(
-            onPressed: addLine, icon: const Icon(Icons.add), label: const Text('Dawa daalein')),
+            onPressed: addLine, icon: const Icon(Icons.add), label: Text(tr('Dawa daalein'))),
       ),
       const SizedBox(height: 16),
       if (purchase)
-        NumberField(total, 'Bill par likhi kul raqam (Rs)', decimal: true, onChanged: (_) => change(() {})),
+        NumberField(total, tr('Bill par likhi kul raqam (Rs)'), decimal: true, onChanged: (_) => change(() {})),
       const SizedBox(height: 12),
-      Text('Lines ka jor: ${rupees(sum)}', style: Theme.of(context).textTheme.titleMedium),
+      Text(tr('Lines ka jor: {0}', [rupees(sum)]), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 12),
-      FilledButton(onPressed: lines.isEmpty ? null : save, child: const Text('Theek hai, stock mein daalein')),
+      FilledButton(onPressed: lines.isEmpty ? null : save, child: Text(tr('Theek hai, stock mein daalein'))),
     ]);
   }
 }
@@ -195,11 +196,11 @@ class _LineDialogState extends State<_LineDialog> {
     if (yy < 100) yy += 2000;
     final paisa = parsePaisa(cost.text);
     final e = qty < 1
-        ? 'Tadaad likhein'
+        ? tr('Tadaad likhein')
         : mm < 1 || mm > 12 || yy < 2020 || yy > 2099
-            ? 'Expiry ka mahina aur saal likhein'
+            ? tr('Expiry ka mahina aur saal likhein')
             : paisa == null
-                ? 'Khareed ki raqam likhein'
+                ? tr('Khareed ki raqam likhein')
                 : null;
     if (e != null) return setState(() => error = e);
     Navigator.pop(context, <String, dynamic>{
@@ -215,24 +216,24 @@ class _LineDialogState extends State<_LineDialog> {
       title: Text(widget.m['name'] as String),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, spacing: 12, children: [
-          if (pack > 1) Text('1 dabba = $pack ${widget.m['unit']}'),
+          if (pack > 1) Text(tr('1 dabba = {0} {1}', [pack, unitName(widget.m['unit'], pack)])),
           const SizedBox(height: 2),
           Row(spacing: 12, children: [
-            if (pack > 1) Expanded(child: NumberField(packs, 'Dabba', autofocus: true)),
-            Expanded(child: NumberField(loose, '${widget.m['unit']}', autofocus: pack == 1)),
+            if (pack > 1) Expanded(child: NumberField(packs, tr('Dabba'), autofocus: true)),
+            Expanded(child: NumberField(loose, unitName(widget.m['unit'], 2), autofocus: pack == 1)),
           ]),
           Row(spacing: 12, children: [
-            Expanded(child: NumberField(month, 'Expiry mahina')),
-            Expanded(child: NumberField(year, 'Expiry saal')),
+            Expanded(child: NumberField(month, tr('Expiry mahina'))),
+            Expanded(child: NumberField(year, tr('Expiry saal'))),
           ]),
-          TextField(controller: batch, decoration: const InputDecoration(labelText: 'Batch number (agar ho)')),
-          NumberField(cost, 'Is line ki kul khareed, tax samet (Rs)', decimal: true),
+          TextField(controller: batch, decoration: InputDecoration(labelText: tr('Batch number (agar ho)'))),
+          NumberField(cost, tr('Is line ki kul khareed, tax samet (Rs)'), decimal: true),
           if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ]),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Rehne dein')),
-        FilledButton(onPressed: done, child: const Text('Daalein')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Rehne dein'))),
+        FilledButton(onPressed: done, child: Text(tr('Daalein'))),
       ],
     );
   }

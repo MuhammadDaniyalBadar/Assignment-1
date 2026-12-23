@@ -32,6 +32,7 @@ Key badalne par purani app uninstall karni parti hai, aur us device ke bina Sync
 ## Kaise kaam karti hai
 
 - `lib/store.dart`: device ka register (SQLite). Stock kahin number ki tarah save nahi hota, wo `moves` ka jor hai. Entry aur us ke moves ek hi transaction mein jate hain.
+- `lib/lang.dart`: English, Roman Urdu aur Urdu. Naya jumla code mein `tr('Roman jumla')` likhein aur yahan dono tarjume daalein.
 - `lib/khata.dart`: udhaar, checks, kharcha, order, expiry aur messages ka hisaab.
 - `lib/demo.dart`: namoona dukaan.
 - `lib/sync.dart`: bhejna, lena, aur server ke stock se milana.

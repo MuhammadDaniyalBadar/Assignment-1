@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_state.dart';
+import '../lang.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../ui.dart';
 
 enum _Mode { login, join, create }
 
@@ -33,10 +35,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> submit() async {
     final server = widget.app.server!;
     String? missing;
-    if (email.text.trim().isEmpty || password.text.isEmpty) missing = 'Email aur password likhein';
-    if (mode == _Mode.join && code.text.trim().isEmpty) missing = 'Maalik se mila hua code likhein';
+    if (email.text.trim().isEmpty || password.text.isEmpty) missing = tr('Email aur password likhein');
+    if (mode == _Mode.join && code.text.trim().isEmpty) missing = tr('Maalik se mila hua code likhein');
     if (mode == _Mode.create && (shop.text.trim().isEmpty || name.text.trim().isEmpty)) {
-      missing = 'Dukaan aur apna naam likhein';
+      missing = tr('Dukaan aur apna naam likhein');
     }
     if (missing != null) return setState(() => error = missing);
     setState(() {
@@ -67,39 +69,41 @@ class _LoginScreenState extends State<LoginScreen> {
           child: TextField(controller: c, obscureText: secret, decoration: InputDecoration(labelText: label)),
         );
     return _Centered(children: [
+      LanguagePicker(app),
+      const SizedBox(height: 24),
       if (widget.demo) ...[
-        const Text('Namoona dukaan. Jo bhi karein, sirf is device mein rahega.',
+        Text(tr('Namoona dukaan. Jo bhi karein, sirf is device mein rahega.'),
             textAlign: TextAlign.center, style: TextStyle(color: C.soft)),
         const SizedBox(height: 28),
-        FilledButton(onPressed: () => app.demoUser('owner'), child: const Text('Maalik ban kar dekhein')),
+        FilledButton(onPressed: () => app.demoUser('owner'), child: Text(tr('Maalik ban kar dekhein'))),
         const SizedBox(height: 12),
-        OutlinedButton(onPressed: () => app.demoUser('staff'), child: const Text('Larka ban kar dekhein')),
+        OutlinedButton(onPressed: () => app.demoUser('staff'), child: Text(tr('Larka ban kar dekhein'))),
       ] else ...[
         if (app.blocked)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 16),
-            child: Text('Ye login band kar diya gaya hai. Is device ke baqi bill bhejne ke liye maalik login kare.'),
+            child: Text(tr('Ye login band kar diya gaya hai. Is device ke baqi bill bhejne ke liye maalik login kare.')),
           ),
         SegmentedButton(
-          segments: const [
-            ButtonSegment(value: _Mode.login, label: Text('Login')),
-            ButtonSegment(value: _Mode.join, label: Text('Code hai')),
-            ButtonSegment(value: _Mode.create, label: Text('Nayi dukaan')),
+          segments: [
+            ButtonSegment(value: _Mode.login, label: Text(tr('Login'))),
+            ButtonSegment(value: _Mode.join, label: Text(tr('Code hai'))),
+            ButtonSegment(value: _Mode.create, label: Text(tr('Nayi dukaan'))),
           ],
           selected: {mode},
           onSelectionChanged: (s) => setState(() => mode = s.first),
         ),
         const SizedBox(height: 20),
-        if (mode == _Mode.join) field(code, 'Maalik ka diya hua code'),
-        if (mode == _Mode.create) ...[field(shop, 'Dukaan ka naam'), field(name, 'Aap ka naam')],
-        field(email, 'Email'),
-        field(password, 'Password', secret: true),
+        if (mode == _Mode.join) field(code, tr('Maalik ka diya hua code')),
+        if (mode == _Mode.create) ...[field(shop, tr('Dukaan ka naam')), field(name, tr('Aap ka naam'))],
+        field(email, tr('Email')),
+        field(password, tr('Password'), secret: true),
         if (error != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
-        FilledButton(onPressed: busy ? null : submit, child: Text(busy ? 'Intezar karein...' : 'Aage')),
+        FilledButton(onPressed: busy ? null : submit, child: Text(busy ? tr('Intezar karein...') : tr('Aage'))),
       ],
     ]);
   }
@@ -130,13 +134,13 @@ class _PinScreenState extends State<PinScreen> {
       final e = widget.app.unlock(text);
       if (e != null) setState(() => error = e);
     } else if (text.length < 4) {
-      setState(() => error = 'Kam se kam 4 hindse likhein');
+      setState(() => error = tr('Kam se kam 4 hindse likhein'));
     } else if (first == null) {
       setState(() => first = text);
     } else if (first != text) {
       setState(() {
         first = null;
-        error = 'Dono PIN alag hain, dobara chunein';
+        error = tr('Dono PIN alag hain, dobara chunein');
       });
     } else {
       widget.app.setPin(text);
@@ -147,10 +151,10 @@ class _PinScreenState extends State<PinScreen> {
   Widget build(BuildContext context) => _Centered(children: [
         Text(
           widget.app.hasPin
-              ? '${widget.app.store.meta('user_name')}, PIN likhein'
+              ? tr('{0}, PIN likhein', [tr(widget.app.store.meta('user_name') ?? '')])
               : first == null
-                  ? 'Is device ke liye naya PIN chunein'
-                  : 'Wohi PIN dobara likhein',
+                  ? tr('Is device ke liye naya PIN chunein')
+                  : tr('Wohi PIN dobara likhein'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge,
         ),
@@ -166,16 +170,16 @@ class _PinScreenState extends State<PinScreen> {
           onSubmitted: (_) => submit(),
         ),
         const SizedBox(height: 12),
-        FilledButton(onPressed: submit, child: const Text('Aage')),
+        FilledButton(onPressed: submit, child: Text(tr('Aage'))),
         if (widget.app.hasPin)
           TextButton(
             onPressed: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(
                     builder: (_) => Scaffold(
-                        appBar: AppBar(title: const Text('PIN bhool gaye')),
+                        appBar: AppBar(title: Text(tr('PIN bhool gaye'))),
                         body: _Reset(widget.app)))),
-            child: const Text('PIN bhool gaye? Password se kholein'),
+            child: Text(tr('PIN bhool gaye? Password se kholein')),
           ),
       ]);
 }
@@ -210,14 +214,14 @@ class _ResetState extends State<_Reset> {
 
   @override
   Widget build(BuildContext context) => _Centered(children: [
-        TextField(controller: email, decoration: const InputDecoration(labelText: 'Email')),
+        TextField(controller: email, decoration: InputDecoration(labelText: tr('Email'))),
         const SizedBox(height: 12),
         TextField(
             controller: password,
             obscureText: true,
-            decoration: InputDecoration(labelText: 'Password', errorText: error)),
+            decoration: InputDecoration(labelText: tr('Password'), errorText: error)),
         const SizedBox(height: 12),
-        FilledButton(onPressed: submit, child: const Text('Kholein')),
+        FilledButton(onPressed: submit, child: Text(tr('Kholein'))),
       ]);
 }
 
@@ -234,7 +238,7 @@ class _Centered extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 const Center(child: Logo(size: 76)),
                 const SizedBox(height: 18),
-                const Text('Dukaan', textAlign: TextAlign.center, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
+                Text(brand, textAlign: TextAlign.center, style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 ...children,
               ]),

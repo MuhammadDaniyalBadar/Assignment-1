@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../khata.dart';
+import '../lang.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../ui.dart';
@@ -71,9 +72,9 @@ class _BillScreenState extends State<BillScreen> {
           icon: const Icon(Icons.check_circle, color: C.green, size: 52),
           title: Text(rupees(b['total'] as int),
               style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700, fontFeatures: figures)),
-          content: Text('Bill ${b['number']} save ho gaya', textAlign: TextAlign.center),
+          content: Text(tr('Bill {0} save ho gaya', [b['number']]), textAlign: TextAlign.center),
           actionsAlignment: MainAxisAlignment.center,
-          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Agla bill'))],
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: Text(tr('Agla bill')))],
         ),
       );
     }
@@ -92,8 +93,8 @@ class _BillScreenState extends State<BillScreen> {
           selectedTileColor: C.mint,
           selectedColor: C.ink,
           title: Text(m['name'] as String),
-          subtitle: Text(ok > 0 ? 'Stock: ${quantity(m, ok)}' : 'Stock khatam'),
-          trailing: inBill != null ? Tag(quantity(m, inBill), Tone.look) : Text('${m['pack_size'] == 1 ? '' : 'dabba '}${rupees(m['pack_price'] as int)}'),
+          subtitle: Text(ok > 0 ? tr('Stock: {0}', [quantity(m, ok)]) : tr('Stock khatam')),
+          trailing: inBill != null ? Tag(quantity(m, inBill), Tone.look) : Text('${m['pack_size'] == 1 ? '' : tr('dabba ')}${rupees(m['pack_price'] as int)}'),
           selected: inBill != null,
           onTap: () => pick(m),
         );
@@ -124,7 +125,7 @@ class _BillScreenState extends State<BillScreen> {
   }
 
   Widget _cart(int total) {
-    if (items.isEmpty) return const Empty(Icons.point_of_sale, 'Dawa par tap karke bill mein daalein');
+    if (items.isEmpty) return Empty(Icons.point_of_sale, tr('Dawa par tap karke bill mein daalein'));
     return Column(children: [
       Expanded(
         child: ListView(children: [
@@ -138,14 +139,14 @@ class _BillScreenState extends State<BillScreen> {
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   Text(rupees(Store.lineAmount(m, e.value))),
                   IconButton(
-                      tooltip: 'Hatayein',
+                      tooltip: tr('Hatayein'),
                       icon: const Icon(Icons.close),
                       onPressed: () => change(() => items.remove(e.key))),
                 ]),
               );
             }),
           SwitchListTile(
-              title: const Text('Udhaar'), value: udhaar, onChanged: (v) => change(() => udhaar = v)),
+              title: Text(tr('Udhaar')), value: udhaar, onChanged: (v) => change(() => udhaar = v)),
           if (udhaar)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -160,7 +161,7 @@ class _BillScreenState extends State<BillScreen> {
                 fieldViewBuilder: (_, controller, focus, _) => TextField(
                   controller: controller,
                   focusNode: focus,
-                  decoration: const InputDecoration(labelText: 'Customer ka naam'),
+                  decoration: InputDecoration(labelText: tr('Customer ka naam')),
                   onChanged: (_) => change(() {}),
                 ),
               ),
@@ -172,13 +173,13 @@ class _BillScreenState extends State<BillScreen> {
         padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
         child: Row(children: [
           Expanded(
-              child: Text('Kul ${rupees(total)}',
+              child: Text(tr('Kul {0}', [rupees(total)]),
                   style: const TextStyle(
                       color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, fontFeatures: figures))),
           FilledButton(
               style: FilledButton.styleFrom(backgroundColor: C.haldi, foregroundColor: C.ink),
               onPressed: save,
-              child: const Text('Bill save')),
+              child: Text(tr('Bill save'))),
         ]),
       ),
     ]);

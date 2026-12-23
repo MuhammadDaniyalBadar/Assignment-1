@@ -1,3 +1,4 @@
+import 'lang.dart';
 import 'store.dart';
 
 /// The owner's books: udhaar, checks, kharcha, orders and expiry. No stock is changed here.
@@ -5,7 +6,7 @@ extension Khata on Store {
   // ---- udhaar (shortcut: a customer is known by name; two people with one name share a khata, add ids in stage 3)
 
   void saveCustomer(String name, String phone) {
-    if (name.trim().isEmpty) throw StoreError('Customer ka naam likhein');
+    if (name.trim().isEmpty) throw StoreError(tr('Customer ka naam likhein'));
     record('customer', {'name': name.trim(), 'phone': phone.trim()});
   }
 
@@ -46,7 +47,7 @@ extension Khata on Store {
   }
 
   void takePayment(String customer, int amount) {
-    if (amount < 1) throw StoreError('Raqam likhein');
+    if (amount < 1) throw StoreError(tr('Raqam likhein'));
     record('payment', {'customer': customer, 'total': amount});
   }
 
@@ -64,20 +65,14 @@ extension Khata on Store {
         paid -= a;
       }
     }
-    return 'Assalam o alaikum ${customer['name']},\n'
-        '${monthName(now)} ka khata:\n\n'
-        'Pichla baqaya: ${rupees(before)}\n'
-        'Is mahine ki dawai: ${rupees(bills)}\n'
-        'Aap ne diye: ${rupees(paid)}\n'
-        '*Kul baqaya: ${rupees(customer['balance'] as int)}*\n\n'
-        'Shukriya, ${meta('shop')}';
+    return tr('Assalam o alaikum {0},\n{1} ka khata:\n\nPichla baqaya: {2}\nIs mahine ki dawai: {3}\nAap ne diye: {4}\n*Kul baqaya: {5}*\n\nShukriya, {6}', [customer['name'], monthName(now), rupees(before), rupees(bills), rupees(paid), rupees(customer['balance'] as int), tr(meta('shop') ?? '')]);
   }
 
   // ---- checks
 
   void saveCheque({required String bank, required String number, required String payee, required int amount, required DateTime date}) {
-    if (payee.trim().isEmpty) throw StoreError('Kis ko diya, wo naam likhein');
-    if (amount < 1) throw StoreError('Raqam likhein');
+    if (payee.trim().isEmpty) throw StoreError(tr('Kis ko diya, wo naam likhein'));
+    if (amount < 1) throw StoreError(tr('Raqam likhein'));
     record('cheque', {
       'bank': bank, 'number': number.trim(), 'payee': payee.trim(), 'amount': amount, 'date': ymd(date),
     });
@@ -99,11 +94,11 @@ extension Khata on Store {
   // ---- kharcha: type is `dukaan`, `ghar`, `advance` or `salary`
 
   void spend(String type, int amount, String note, {String staff = ''}) {
-    if (amount < 1) throw StoreError('Raqam likhein');
+    if (amount < 1) throw StoreError(tr('Raqam likhein'));
     if (type == 'dukaan' || type == 'ghar') {
-      if (note.trim().isEmpty) throw StoreError('Kis cheez ka kharcha, wo likhein');
+      if (note.trim().isEmpty) throw StoreError(tr('Kis cheez ka kharcha, wo likhein'));
     } else if (staff.isEmpty) {
-      throw StoreError('Larka chunein');
+      throw StoreError(tr('Larka chunein'));
     }
     record('expense', {'type': type, 'amount': amount, 'note': note.trim(), 'staff': staff});
   }
@@ -146,7 +141,7 @@ extension Khata on Store {
   String distributorOf(String medicineId) {
     final r = db.select('''select b.distributor d from batches b join moves v on v.batch_id = b.id
       where b.medicine_id = ? and b.distributor <> '' order by v.at desc limit 1''', [medicineId]);
-    return r.isEmpty ? 'Distributor' : r.first['d'] as String;
+    return r.isEmpty ? tr('Distributor') : r.first['d'] as String;
   }
 
   /// Medicines at or under their limit, by distributor. `packs` fills up to three times the limit.
@@ -162,10 +157,7 @@ extension Khata on Store {
     return out;
   }
 
-  String orderMessage(String distributor, List<Json> lines) => 'Assalam o alaikum $distributor,\n'
-      '${meta('shop')} ka order:\n\n'
-      '${[for (final (i, l) in lines.indexed) '${i + 1}. ${l['name']}: ${l['packs']} ${l['pack_size'] == 1 ? l['unit'] : 'dabba'}'].join('\n')}'
-      '\n\nShukriya';
+  String orderMessage(String distributor, List<Json> lines) => tr('Assalam o alaikum {0},\n{1} ka order:\n\n{2}\n\nShukriya', [distributor, tr(meta('shop') ?? ''), [for (final (i, l) in lines.indexed) '${i + 1}. ${l['name']}: ${l['packs']} ${unitName(l['pack_size'] == 1 ? l['unit'] : 'dabba', l['packs'] as int)}'].join('\n')]);
 
   /// Sellable batches that expire within [months], the nearest first. `left` is in months, negative when expired.
   List<Json> expiring([int months = 6]) {
@@ -186,13 +178,10 @@ extension Khata on Store {
   static int _monthsTo(DateTime now, String expiry) =>
       int.parse(expiry.substring(0, 4)) * 12 + int.parse(expiry.substring(5)) - now.year * 12 - now.month;
 
-  String expiryMessage(String distributor, List<Json> batches) => 'Assalam o alaikum $distributor,\n'
-      'Ye dawaiyan 6 mahine mein expire ho rahi hain. Wapsi ya tabdeeli bata dein:\n\n'
-      '${[
+  String expiryMessage(String distributor, List<Json> batches) => tr('Assalam o alaikum {0},\nYe dawaiyan 6 mahine mein expire ho rahi hain. Wapsi ya tabdeeli bata dein:\n\n{1}\n\nShukriya, {2}', [distributor, [
         for (final (i, b) in batches.indexed)
-          '${i + 1}. ${b['name']}, batch ${b['batch_no']}, expiry ${b['expiry']}, ${b['ok']} ${b['unit']}'
-      ].join('\n')}'
-      '\n\nShukriya, ${meta('shop')}';
+          tr('{0}. {1}, batch {2}, expiry {3}, {4} {5}', [i + 1, b['name'], b['batch_no'], b['expiry'], b['ok'], unitName(b['unit'], b['ok'] as int)])
+      ].join('\n'), tr(meta('shop') ?? '')]);
 
   // ---- raat ki summary
 
@@ -209,16 +198,7 @@ extension Khata on Store {
     final s = daySummary(from), next = DateTime(from.year, from.month, from.day + 1);
     final due = cheques().where((c) => ymd(c['clearing'] as DateTime) == ymd(next)).toList();
     final low = toOrder().values.fold(0, (a, l) => a + l.length);
-    return '*${meta('shop')}: ${dayName(from)} ${dayMonth(from)}*\n\n'
-        'Sale: ${rupees(s['sale'] as int)} (${s['bills']} bill)\n'
-        'Naqd: ${rupees(s['naqd'] as int)}\n'
-        'Udhaar: ${rupees(s['udhaar'] as int)}\n'
-        'Udhaar wapas mila: ${rupees(s['received'] as int)}\n\n'
-        'Munafa: ${rupees(s['profit'] as int)}\n'
-        'Dukaan ka kharcha: ${rupees(s['kharcha'] as int)}\n'
-        '*Bachat: ${rupees(s['bachat'] as int)}*\n\n'
-        '${due.isEmpty ? 'Kal koi check nahi.' : 'Kal check: ${due.map((c) => '${c['payee']} ${rupees(c['amount'] as int)}').join(', ')}'}\n'
-        'Kam stock: $low dawaiyan';
+    return tr('*{0}: {1} {2}*\n\nSale: {3} ({4} bill)\nNaqd: {5}\nUdhaar: {6}\nUdhaar wapas mila: {7}\n\nMunafa: {8}\nDukaan ka kharcha: {9}\n*Bachat: {10}*\n\n{11}\nKam stock: {12} dawaiyan', [tr(meta('shop') ?? ''), dayName(from), dayMonth(from), rupees(s['sale'] as int), s['bills'], rupees(s['naqd'] as int), rupees(s['udhaar'] as int), rupees(s['received'] as int), rupees(s['profit'] as int), rupees(s['kharcha'] as int), rupees(s['bachat'] as int), due.isEmpty ? tr('Kal koi check nahi.') : tr('Kal check: {0}', [due.map((c) => '${c['payee']} ${rupees(c['amount'] as int)}').join(', ')]), low]);
   }
 }
 
@@ -265,10 +245,21 @@ Uri whatsapp(String phone, String text) {
 String _two(int n) => '$n'.padLeft(2, '0');
 String ymd(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
 
-const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const _days = ['Peer', 'Mangal', 'Budh', 'Jumerat', 'Jumma', 'Hafta', 'Itwaar'];
-String monthName(DateTime d) => '${_months[d.month - 1]} ${d.year}';
-const _short = ['Peer', 'Man', 'Budh', 'Jmrt', 'Jma', 'Hft', 'Itw'];
-String dayShort(DateTime d) => _short[d.weekday - 1];
-String dayName(DateTime d) => _days[d.weekday - 1];
-String dayMonth(DateTime d) => '${d.day} ${_months[d.month - 1].substring(0, 3)}';
+const _months = {
+  'en': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  'ur': ['جنوری', 'فروری', 'مارچ', 'اپریل', 'مئی', 'جون', 'جولائی', 'اگست', 'ستمبر', 'اکتوبر', 'نومبر', 'دسمبر'],
+};
+const _days = {
+  'en': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+  'roman': ['Peer', 'Mangal', 'Budh', 'Jumerat', 'Jumma', 'Hafta', 'Itwaar'],
+  'ur': ['پیر', 'منگل', 'بدھ', 'جمعرات', 'جمعہ', 'ہفتہ', 'اتوار'],
+};
+const _short = {
+  'en': ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  'roman': ['Peer', 'Man', 'Budh', 'Jmrt', 'Jma', 'Hft', 'Itw'],
+};
+String _month(DateTime d) => (_months[lang] ?? _months['en']!)[d.month - 1];
+String monthName(DateTime d) => '${_month(d)} ${d.year}';
+String dayShort(DateTime d) => (_short[lang] ?? _days[lang]!)[d.weekday - 1];
+String dayName(DateTime d) => _days[lang]![d.weekday - 1];
+String dayMonth(DateTime d) => '${d.day} ${lang == 'ur' ? _month(d) : _month(d).substring(0, 3)}';

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'app_state.dart';
 import 'khata.dart';
+import 'lang.dart';
 import 'store.dart';
 import 'theme.dart';
 
@@ -15,14 +16,14 @@ void toast(BuildContext context, String text) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(text)));
 
-Future<bool> ask(BuildContext context, String question, {String yes = 'Haan', String? no = 'Nahi'}) async =>
+Future<bool> ask(BuildContext context, String question, {String? yes, bool canRefuse = true}) async =>
     await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         content: Text(question),
         actions: [
-          if (no != null) TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+          if (canRefuse) TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nahi'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes ?? tr('Haan'))),
         ],
       ),
     ) ??
@@ -36,10 +37,10 @@ Future<bool> guard(BuildContext context, void Function(bool confirmed) action) a
     return true;
   } on StoreError catch (e) {
     if (!e.canConfirm) {
-      await ask(context, e.message, yes: 'Theek hai', no: null);
+      await ask(context, e.message, yes: tr('Theek hai'), canRefuse: false);
       return false;
     }
-    if (!await ask(context, e.message, yes: 'Haan, sahi hai')) return false;
+    if (!await ask(context, e.message, yes: tr('Haan, sahi hai'))) return false;
     if (!context.mounted) return false;
     return guard(context, (_) => action(true));
   }
@@ -47,10 +48,11 @@ Future<bool> guard(BuildContext context, void Function(bool confirmed) action) a
 
 /// 25 goli of a pack of 10 is `2 dabba + 5 goli`.
 String quantity(Json m, int units) {
-  final pack = m['pack_size'] as int, unit = m['unit'];
-  if (pack == 1 || units.abs() < pack) return '$units $unit';
+  final pack = m['pack_size'] as int;
+  if (pack == 1 || units.abs() < pack) return '$units ${unitName(m['unit'], units)}';
   final rest = units.remainder(pack);
-  return '${units ~/ pack} dabba${rest == 0 ? '' : ' + $rest $unit'}';
+  final packs = units ~/ pack;
+  return '$packs ${unitName('dabba', packs)}${rest == 0 ? '' : ' + $rest ${unitName(m['unit'], rest)}'}';
 }
 
 String dateTime(String iso) {
@@ -194,7 +196,7 @@ class Trail extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 140),
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
+          alignment: AlignmentDirectional.centerEnd,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: children),
         ),
       );
@@ -253,7 +255,7 @@ Future<bool> sendMessage(BuildContext context, {required String to, required Str
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(to, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            const Text('Message tayyar hai. WhatsApp mein sirf Send dabana hai.', style: TextStyle(color: C.soft)),
+            Text(tr('Message tayyar hai. WhatsApp mein sirf Send dabana hai.'), style: TextStyle(color: C.soft)),
             const SizedBox(height: 14),
             Flexible(child: SingleChildScrollView(child: _Bubble(text))),
             const SizedBox(height: 16),
@@ -261,15 +263,15 @@ Future<bool> sendMessage(BuildContext context, {required String to, required Str
               OutlinedButton(
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: text));
-                    toast(context, 'Message copy ho gaya');
+                    toast(context, tr('Message copy ho gaya'));
                     Navigator.pop(c, false);
                   },
-                  child: const Text('Copy')),
+                  child: Text(tr('Copy'))),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton.icon(
                   icon: const Icon(Icons.send, size: 18),
-                  label: const Text('WhatsApp par bhejein'),
+                  label: Text(tr('WhatsApp par bhejein')),
                   onPressed: () async {
                     var ok = false;
                     try {
@@ -279,7 +281,7 @@ Future<bool> sendMessage(BuildContext context, {required String to, required Str
                     }
                     if (!c.mounted) return;
                     Navigator.pop(c, ok);
-                    if (!ok && context.mounted) toast(context, 'WhatsApp nahi khula. Message copy karke bhejein.');
+                    if (!ok && context.mounted) toast(context, tr('WhatsApp nahi khula. Message copy karke bhejein.'));
                   },
                 ),
               ),
@@ -305,7 +307,7 @@ Future<bool> showForm(BuildContext context, String title, List<Widget> fields, v
                 onPressed: () async {
                   if (await guard(c, (_) => save()) && c.mounted) Navigator.pop(c, true);
                 },
-                child: const Text('Save')),
+                child: Text(tr('Save'))),
           ]),
         ),
       ),
@@ -327,14 +329,28 @@ class SyncChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = app.store.unsynced;
     final (icon, text) = switch (app) {
-      _ when app.server == null => (Icons.science, 'Demo'),
-      _ when app.syncError != null => (Icons.error_outline, 'Sync ruka hai'),
-      _ when n > 0 => (Icons.cloud_upload, '$n Sync hona baqi'),
-      _ when app.online => (Icons.cloud_done, 'Sync'),
-      _ => (Icons.cloud_off, 'Net nahi'),
+      _ when app.server == null => (Icons.science, tr('Demo')),
+      _ when app.syncError != null => (Icons.error_outline, tr('Sync ruka hai')),
+      _ when n > 0 => (Icons.cloud_upload, tr('{0} Sync hona baqi', [n])),
+      _ when app.online => (Icons.cloud_done, tr('Sync')),
+      _ => (Icons.cloud_off, tr('Net nahi')),
     };
     return ActionChip(avatar: Icon(icon, size: 17, color: C.green), label: Text(text), onPressed: app.sync);
   }
+}
+
+/// English, Roman Urdu or Urdu, for the whole app.
+class LanguagePicker extends StatelessWidget {
+  const LanguagePicker(this.app, {super.key});
+  final AppState app;
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton(
+        showSelectedIcon: false,
+        segments: [for (final l in languages.entries) ButtonSegment(value: l.key, label: Text(l.value))],
+        selected: {lang},
+        onSelectionChanged: (s) => app.setLang(s.first),
+      );
 }
 
 class NumberField extends StatelessWidget {
@@ -399,22 +415,22 @@ class _QuantityDialogState extends State<QuantityDialog> {
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           if (pack > 1) ...[
-            Expanded(child: NumberField(packs, 'Dabba', onSubmitted: done, onChanged: (_) => setState(() {}))),
+            Expanded(child: NumberField(packs, tr('Dabba'), onSubmitted: done, onChanged: (_) => setState(() {}))),
             const SizedBox(width: 12),
           ],
           Expanded(
-              child: NumberField(loose, '${m['unit']}',
+              child: NumberField(loose, unitName(m['unit'], 2),
                   autofocus: true, onSubmitted: done, onChanged: (_) => setState(() {}))),
         ]),
         const SizedBox(height: 12),
         Text(
-          tooMany ? 'Sirf ${quantity(m, widget.max!)} hai' : '${pack > 1 ? '1 dabba = $pack ${m['unit']}\n' : ''}Kul: $total ${m['unit']}',
+          tooMany ? tr('Sirf {0} hai', [quantity(m, widget.max!)]) : '${pack > 1 ? '${tr('1 dabba = {0} {1}', [pack, unitName(m['unit'], pack)])}\n' : ''}${tr('Kul: {0} {1}', [total, unitName(m['unit'], total)])}',
           style: tooMany ? TextStyle(color: Theme.of(context).colorScheme.error) : null,
         ),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Rehne dein')),
-        FilledButton(onPressed: total > 0 && !tooMany ? done : null, child: const Text('Theek hai')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Rehne dein'))),
+        FilledButton(onPressed: total > 0 && !tooMany ? done : null, child: Text(tr('Theek hai'))),
       ],
     );
   }
@@ -448,13 +464,13 @@ class _MedicineListState extends State<MedicineList> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: TextField(
           autofocus: widget.autofocus,
-          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), labelText: 'Dawa ya company dhoondein'),
+          decoration: InputDecoration(prefixIcon: Icon(Icons.search), labelText: tr('Dawa ya company dhoondein')),
           onChanged: (v) => setState(() => query = v),
         ),
       ),
       Expanded(
         child: found.isEmpty
-            ? const Empty(Icons.search_off, 'Koi dawa nahi mili')
+            ? Empty(Icons.search_off, tr('Koi dawa nahi mili'))
             : Material(
                 color: Colors.white,
                 child: ListView.separated(
